@@ -721,8 +721,20 @@ open class TrackpadActivity : Activity(), PadHost {
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = padTakesMouse(ev) || super.dispatchGenericMotionEvent(ev)
 
     /** 1.6.78 (issue #273): without a touchscreen the mouse's events on the trackpad stay Android's, for its buttons. */
-    private fun padTakesMouse(ev: MotionEvent): Boolean =
-        TrackpadMouse.padTakesMouse(SpaceSession.routesToSpace, touchscreen, com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden) && MouseRoute.onMotion(ev)
+    private fun padTakesMouse(ev: MotionEvent): Boolean {
+        val hidden = !touchscreen && com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden
+        if (!TrackpadMouse.padTakesMouse(SpaceSession.routesToSpace, touchscreen, hidden)) return false
+        if (!hidden || ev.isFromSource(android.view.InputDevice.SOURCE_MOUSE_RELATIVE)) return MouseRoute.onMotion(ev)
+        // The whole screen the arrow can go over is the whole view; bars still shown at its edges take its events there.
+        val screen = windowManager.currentWindowMetrics
+        val bars = screen.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars())
+        val b = screen.bounds
+        return MouseRoute.onHiddenScreen(
+            ev,
+            TrackpadMouse.share(ev.rawX, (b.left + bars.left).toFloat(), (b.right - bars.right - 1).toFloat()),
+            TrackpadMouse.share(ev.rawY, (b.top + bars.top).toFloat(), (b.bottom - bars.bottom - 1).toFloat()),
+        )
+    }
 
     private fun submit(signal: PointerSignal) {
         PointerHub.submit(signal, HandProviderKind.TRACKPAD)
@@ -2738,6 +2750,15 @@ private class KeySink(private val activity: Activity, private val takesMouse: ()
         v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(attached: View) {
                 attached.parent?.requestTransparentRegion(attached)
+                // Unreleased (issue #273): the taskbar and the status bar would take the remote's taps at the edges while
+                // nobody sees them. This window has the main screen's focus, so it is the one that can hide them; they are
+                // back as soon as it goes.
+                if (com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden) attached.post {
+                    attached.windowInsetsController?.let {
+                        it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        it.hide(android.view.WindowInsets.Type.systemBars())
+                    }
+                }
             }
 
             override fun onViewDetachedFromWindow(detached: View) = Unit

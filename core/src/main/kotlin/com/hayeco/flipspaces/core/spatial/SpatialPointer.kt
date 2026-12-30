@@ -1220,6 +1220,17 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 anchorIfFixed(head)
                 follow(main, ray(main, head), head, layout, out)
             }
+            is PointerSignal.MoveInView -> {
+                main.worldAim = null
+                main.worldOrigin = null
+                main.headOrigin = null
+                main.offsetYaw = (signal.x.coerceIn(0f, 1f) - 0.5f) * frustum.horizontalFovDeg
+                main.offsetPitch = (0.5f - signal.y.coerceIn(0f, 1f)) * frustum.verticalFovDeg
+                outsideTravel = Pair(0f, 0f)
+                clampOffset(main)
+                anchorIfFixed(head)
+                follow(main, ray(main, head), head, layout, out)
+            }
             is PointerSignal.MoveTo -> {
                 if (settings.handsSteer) aimAt(a, signal.x, signal.y, signal.timeMs, headAt, origin, dir, held = signal.held)
                 follow(a, ray(a, head), head, layout, out)

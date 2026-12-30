@@ -160,7 +160,7 @@ class PointerSession(private val context: Context) {
     /** [signal] moves or presses the pointer, which brings its ring back. */
     private fun movesCursor(signal: PointerSignal): Boolean = when (signal) {
         is PointerSignal.ForHand -> movesCursor(signal.signal)
-        is PointerSignal.MoveTo, is PointerSignal.MoveBy, is PointerSignal.Down -> true
+        is PointerSignal.MoveTo, is PointerSignal.MoveBy, is PointerSignal.MoveInView, is PointerSignal.Down -> true
         is com.hayeco.flipspaces.core.pointer.PadSignal.Move, is com.hayeco.flipspaces.core.pointer.PadSignal.Aim -> true
         else -> false
     }
