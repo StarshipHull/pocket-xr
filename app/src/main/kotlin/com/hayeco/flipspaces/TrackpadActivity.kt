@@ -101,7 +101,7 @@ import com.hayeco.flipspaces.spatial.SpaceSession
  */
 open class TrackpadActivity : Activity(), PadHost {
     private val keySink by lazy {
-        KeySink(this, takesMouse = { touchscreen }) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
+        KeySink(this, takesMouse = { touchscreen || com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden }) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
     }
 
     /**
@@ -122,6 +122,12 @@ open class TrackpadActivity : Activity(), PadHost {
         Log.i(TAG, if (now) "a touchscreen is here: a mouse on the trackpad moves the Space's pointer while the Space is up"
             else "no touchscreen: the mouse keeps Android's arrow and clicks on the trackpad's screen; it reaches the Space on the glasses")
         // The key sink takes the mouse (MouseRoute) only with a touchscreen: shown again, it is attached or not afresh.
+        keySink.hide()
+        updateFocusable()
+    }
+
+    /** Unreleased (issue #273): the neckband's main screen is seen again, or no longer: the mouse is taken or given back. */
+    private val mainScreenSeen: () -> Unit = {
         keySink.hide()
         updateFocusable()
     }
@@ -535,6 +541,8 @@ open class TrackpadActivity : Activity(), PadHost {
         getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(inputDevices, main)
         refreshTouchscreen()
         updateFocusable()
+        com.hayeco.flipspaces.spatial.NeckbandMirror.listeners += mainScreenSeen
+        if (!cover) com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadInFront(this, true)
         HandInputManager.trackpadOpened(true)
         // The screen-lock overlay: back from the screen going off (a pocket), the pad is locked.
         if (screenWentOff) {
@@ -642,6 +650,8 @@ open class TrackpadActivity : Activity(), PadHost {
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(inputDevices)
         SpaceSession.activeListeners -= spaceActive
         SpaceSession.dexListeners -= appOverChanged
+        com.hayeco.flipspaces.spatial.NeckbandMirror.listeners -= mainScreenSeen
+        if (!cover) com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadInFront(this, false)
         GlassesAutoOpen.paused(this)
         CoverTrackpad.paused(this)
         HandInputManager.trackpadOpened(false)
@@ -680,7 +690,7 @@ open class TrackpadActivity : Activity(), PadHost {
         if (resumed && !typing && PanelFocus.trackpadKeySink(active, appOver)) keySink.show() else keySink.hide()
         // A mouse on the phone moves the Space's pointer while the Space is up (MouseRoute): Android's arrow is hidden over the pad.
         // 1.6.78 (issue #273): not without a touchscreen, where the mouse is the only way to reach the trackpad's buttons.
-        frame.pointerIcon = if (TrackpadMouse.padTakesMouse(active, touchscreen)) {
+        frame.pointerIcon = if (TrackpadMouse.padTakesMouse(active, touchscreen, com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden)) {
             android.view.PointerIcon.getSystemIcon(this, android.view.PointerIcon.TYPE_NULL)
         } else null
         val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -712,7 +722,7 @@ open class TrackpadActivity : Activity(), PadHost {
 
     /** 1.6.78 (issue #273): without a touchscreen the mouse's events on the trackpad stay Android's, for its buttons. */
     private fun padTakesMouse(ev: MotionEvent): Boolean =
-        TrackpadMouse.padTakesMouse(SpaceSession.routesToSpace, touchscreen) && MouseRoute.onMotion(ev)
+        TrackpadMouse.padTakesMouse(SpaceSession.routesToSpace, touchscreen, com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden) && MouseRoute.onMotion(ev)
 
     private fun submit(signal: PointerSignal) {
         PointerHub.submit(signal, HandProviderKind.TRACKPAD)
@@ -2711,7 +2721,7 @@ private class KeySink(private val activity: Activity, private val takesMouse: ()
                         true
                     }
                     PhoneKeyRoute.CONSUME -> true
-                    PhoneKeyRoute.PASS -> false
+                    PhoneKeyRoute.PASS -> com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden && com.hayeco.flipspaces.spatial.SpaceActivity.keyFromMainScreen(event)
                 }
         }
         v.isFocusable = true

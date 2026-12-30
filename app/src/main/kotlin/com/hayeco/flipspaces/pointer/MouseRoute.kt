@@ -33,6 +33,12 @@ object MouseRoute {
     private val mouse = PhysicalMouse()
     private var logged = false
 
+    /** Where the last uncaptured event had the arrow, and when: a longer pause starts a new move. */
+    private var lastX = 0f
+    private var lastY = 0f
+    private var lastAt = 0L
+    private const val SAME_MOVE_MS = 500L
+
     /** The views [attach]ed: the Space's GL view and the trackpad's key sink. */
     private val views = mutableListOf<java.lang.ref.WeakReference<View>>()
 
@@ -46,18 +52,33 @@ object MouseRoute {
     /** A mouse's event (captured or not); not one from a touchscreen, a stylus or a touchpad. */
     fun isMouse(event: MotionEvent): Boolean =
         event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE) ||
-            (event.isFromSource(InputDevice.SOURCE_MOUSE) && event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE)
+            // Unreleased (issue #273): a neckband's remote app makes its own mouse events, which need not name the tool.
+            (event.isFromSource(InputDevice.SOURCE_MOUSE) &&
+                (event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE || com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden))
 
     /** Takes [event] into the Space's pointer when it is a mouse's and the Space is up; true when taken. */
     fun onMotion(event: MotionEvent): Boolean {
         if (!SpaceSession.routesToSpace || !isMouse(event)) return false
         val captured = event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
         // Captured, x and y are the motion; otherwise Android's relative axes carry it beside the arrow's place.
-        val dx = if (captured) event.x else event.getAxisValue(MotionEvent.AXIS_RELATIVE_X)
-        val dy = if (captured) event.y else event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
+        var dx = if (captured) event.x else event.getAxisValue(MotionEvent.AXIS_RELATIVE_X)
+        var dy = if (captured) event.y else event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
+        // Unreleased (issue #273): events an app makes itself carry only the arrow's place, so its step is the motion.
+        if (!captured) {
+            if (dx == 0f && dy == 0f && event.eventTime - lastAt < SAME_MOVE_MS) {
+                dx = event.x - lastX
+                dy = event.y - lastY
+            }
+            lastX = event.x
+            lastY = event.y
+            lastAt = event.eventTime
+        }
         val scroll = event.actionMasked == MotionEvent.ACTION_SCROLL
         val report = MouseReport(
-            buttons = event.buttonState,
+            // Such an event may also name no button for its press.
+            buttons = if (!captured && event.buttonState == 0 && (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE)) {
+                MotionEvent.BUTTON_PRIMARY
+            } else event.buttonState,
             dx = if (scroll) 0f else dx,
             dy = if (scroll) 0f else dy,
             wheelV = if (scroll) event.getAxisValue(MotionEvent.AXIS_VSCROLL) else 0f,
@@ -66,7 +87,9 @@ object MouseRoute {
         )
         if (!logged) {
             logged = true
-            Log.i(TAG, "a mouse reached the Space (${if (captured) "captured" else "not captured"}): it moves the Space's pointer")
+            Log.i(TAG, "a mouse reached the Space (${if (captured) "captured" else "not captured"}): it moves the Space's pointer; " +
+                "device ${event.deviceId}, tool ${event.getToolType(0)}, action ${event.actionMasked}, buttons ${event.buttonState}, " +
+                "relative ${event.getAxisValue(MotionEvent.AXIS_RELATIVE_X)},${event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)}")
         }
         used = true
         // A mouse connected after the window took focus: the first event it sends uncaptured asks for the capture.

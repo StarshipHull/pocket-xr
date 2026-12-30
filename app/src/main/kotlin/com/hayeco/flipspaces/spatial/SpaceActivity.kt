@@ -2159,6 +2159,20 @@ class SpaceActivity : Activity() {
 
         private var current: java.lang.ref.WeakReference<SpaceActivity>? = null
 
+        /**
+         * Unreleased (issue #273): a key on a neckband's main screen while the glasses show the Space alone (its remote's
+         * arrows): the window in front has it, or the Space's launcher. True when the Space took it.
+         */
+        fun keyFromMainScreen(event: KeyEvent): Boolean {
+            val space = alive() ?: return false
+            if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
+            if (event.keyCode in KEPT_KEYS) return false
+            val state = SpaceSession.state.value
+            if (state.launcherOpen || state.focusedPanelId == null) return space.dispatchKeyEvent(event)
+            SpaceSession.send(SpaceCommand.PanelKey(event.action, event.keyCode, event.metaState, event.repeatCount, event.downTime))
+            return true
+        }
+
         /** The Space if it is alive on [displayId]: app launches there become panels. */
         fun runningOn(displayId: Int): SpaceActivity? =
             current?.get()?.takeIf { !it.isFinishing && !it.isDestroyed && it.drawnOn == displayId }

@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import androidx.core.content.ContextCompat
 import com.hayeco.flipspaces.Log
@@ -15,20 +17,63 @@ import java.util.concurrent.Executors
 /**
  * Unreleased (issue #273): the VITURE neckband's picture of its main screen, drawn over the Space on the glasses, hidden
  * while the Space is up ([MirrorCover] has the why). Needs the shell; one thread, so a hide and a show never cross.
+ *
+ * Only while the trackpad is in front on the main screen ([MirrorCover.hide]): anything else there (a prompt, the home
+ * screen) has to be seen to be answered, and the neckband has no other screen. With the picture hidden the trackpad cannot
+ * be seen either, so the mouse and the keys on the main screen go to the Space ([mainScreenHidden]).
  */
 object NeckbandMirror {
     private const val TAG = "FlipSpaces/Mode"
+    private const val SETTLE_MS = 400L
     private val calls = Executors.newSingleThreadExecutor { Thread(it, "neckband-mirror").apply { isDaemon = true } }
 
     /** Not a neckband: asked once per process, so other phones run no more commands. */
     @Volatile private var notHere = false
-    private var hidden = false
+    @Volatile private var hidden = false
+        set(value) {
+            if (field == value) return
+            field = value
+            main.post { listeners.toList().forEach { it() } }
+        }
+
+    /** The glasses show the Space alone, so nothing on the main screen can be seen. Any thread. */
+    val mainScreenHidden: Boolean get() = hidden
+
+    /** Called on the main thread when [mainScreenHidden] changed. */
+    val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    private val main = Handler(Looper.getMainLooper())
+    private var space = false
+    private var padInFront = false
+    private var app: Context? = null
+    private val settle = Runnable { sync() }
     private var watching = false
 
     /** The Space is on the glasses' display. */
     fun spaceUp(context: Context) {
+        app = context.applicationContext
+        space = true
+        sync()
+    }
+
+    /** The trackpad came in front on the main screen, or something else did (a prompt, the home screen). Main thread. */
+    fun trackpadInFront(context: Context, front: Boolean) {
+        app = context.applicationContext
+        padInFront = front
+        // The trackpad pauses for a moment as it is made again; the picture does not blink for that.
+        main.removeCallbacks(settle)
+        main.postDelayed(settle, SETTLE_MS)
+    }
+
+    private fun sync() {
+        val context = app ?: return
         if (notHere || !ready(context)) return
+        val hide = MirrorCover.hide(space, padInFront)
         calls.execute {
+            if (!hide) {
+                if (hidden) show(if (space) "something else is in front on the main screen" else "the Space closed")
+                return@execute
+            }
             if (hidden || notHere) return@execute
             val r = ShizukuBridge.shell(MirrorCover.hideCommand(Process.myPid()))
             when (r.exitCode) {
@@ -45,8 +90,9 @@ object NeckbandMirror {
 
     /** The Space closed: the glasses show the main screen again. */
     fun spaceEnded(context: Context) {
-        if (notHere || !ready(context)) return
-        calls.execute { if (hidden) show("the Space closed") }
+        app = context.applicationContext
+        space = false
+        sync()
     }
 
     /** At the start of the process, or with the shell back: a reboot ended the shell's loop with the picture still hidden. */

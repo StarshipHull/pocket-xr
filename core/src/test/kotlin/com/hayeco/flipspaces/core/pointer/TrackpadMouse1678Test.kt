@@ -28,5 +28,8 @@ class TrackpadMouse1678Test {
         assertFalse(TrackpadMouse.padTakesMouse(spaceUp = true, touchscreen = false))
         assertFalse(TrackpadMouse.padTakesMouse(spaceUp = false, touchscreen = true))
         assertFalse(TrackpadMouse.padTakesMouse(spaceUp = false, touchscreen = false))
+        // The glasses show the Space alone: the trackpad's arrow and buttons cannot be seen, so the Space has the mouse.
+        assertTrue(TrackpadMouse.padTakesMouse(spaceUp = true, touchscreen = false, padHidden = true))
+        assertFalse(TrackpadMouse.padTakesMouse(spaceUp = false, touchscreen = false, padHidden = true))
     }
 }
