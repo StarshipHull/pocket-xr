@@ -163,6 +163,7 @@ object GlassesAutoOpen {
                 Log.i(TAG, "${shellName(backend)} is back; checking the glasses again")
                 if (backend == com.hayeco.flipspaces.core.shell.ShellBackend.BUILT_IN) com.hayeco.flipspaces.platform.helper.HelperAutoStart.back()
                 appContext?.let { com.hayeco.flipspaces.spatial.PlainDisplaySession.restoreLeftOver(it) }
+                appContext?.let { com.hayeco.flipspaces.spatial.NeckbandMirror.restoreLeftOver(it) }
                 serviceBack("${shellName(backend)} is back")
                 refreshBanner("${shellName(backend)} is back")
                 schedule()

@@ -1660,6 +1660,8 @@ class SpaceActivity : Activity() {
      * (it may have restarted); a Space already held stays as it is.
      */
     private val holdOnGlasses: () -> Unit = {
+        // Unreleased (issue #273): a VITURE neckband draws its main screen over the Space on the glasses.
+        if (openedOffPhone && !presented) NeckbandMirror.spaceUp(this)
         if (SpaceUnplug.holdOnOpen(taskOn)) {
             guardedHold("the Space is on the glasses") { reply ->
                 // 0.5.1: give the shell's transition a moment, then see whether the window is full screen.
@@ -2309,6 +2311,8 @@ class SpaceActivity : Activity() {
         if (isFinishing && sessionToken != 0) PlainDisplaySession.spaceClosed(this, sessionToken)
         // 0.5.54: the Space session ends: a forced pacesetter goes back to SurfaceFlinger's own choice.
         if (isFinishing && openedOffPhone) GlassesPacesetter.spaceEnded(this, openedOn)
+        // Unreleased (issue #273): the neckband's main screen is seen on the glasses again.
+        if (isFinishing) NeckbandMirror.spaceEnded(this)
         if (isFinishing) {
             // Closed with the glasses still there: no empty root task is left on them.
             val stillThere = getSystemService(DisplayManager::class.java)?.getDisplay(openedOn) != null
