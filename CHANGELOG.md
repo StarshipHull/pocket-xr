@@ -2,6 +2,13 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- **Your voice can reach a Mac.** A PC screen has a new Microphone setting, off by default. Turn it on, and what the
+  glasses or phone hear goes to a Mac with Pocket XR, so a voice app there can hear you. The Mac needs BlackHole, a free
+  virtual microphone, and a Pocket XR for Mac version that is not out yet. Asked for by a tester with an XREAL Aura. A
+  first version for testing, not tried on glasses yet.
+
 ## 1.9.8: Head tracking on an XREAL One with its USB network off
 
 - **Head tracking should work on an XREAL One that starts with its USB network off.** The windows turned with your head,

@@ -222,9 +222,13 @@ frames, no hand data, no identifiers). Play counts data an SDK sends as collecte
 | App info and performance: Other app performance data | Yes | No | No | Optional (only while hand tracking is on) | Analytics |
 
 Every other data type: **not collected**. In particular, none of these leave the phone: photos and videos (the glasses'
-camera frames for hand tracking, recordings saved to Movies/Pocket XR), audio (never recorded), app activity and
+camera frames for hand tracking, recordings saved to Movies/Pocket XR), audio (see below), app activity and
 installed apps (the launcher's list), messages and notifications (the Notifications page), device or other IDs,
 location, contacts, files.
+
+Audio, from the version that has Microphone for a PC screen: the voice goes from the phone to the user's own Mac, with
+AES-GCM and a key only those two hold, and is not saved. Check Play's end-to-end encryption exception against that
+before submitting that version, and declare audio if it does not fit.
 
 Why "Shared: No": Google receives the statistics as the provider of the MediaPipe library that runs inside Pocket XR,
 not as a third party Pocket XR passes data to. If Mike prefers the most cautious answer, mark both rows as also shared
@@ -235,7 +239,7 @@ with Google; nothing else changes.
 | Permission | Why |
 | --- | --- |
 | CAMERA | The glasses' camera for hand tracking; Android also requires it before granting USB access to a camera device |
-| RECORD_AUDIO | Never records. Android shows "Always open Pocket XR" for USB glasses with a microphone only to apps holding it |
+| RECORD_AUDIO | Records only with Microphone turned on for a PC screen (off by default), sent encrypted to the user's own Mac and never saved. Also, Android shows "Always open Pocket XR" for USB glasses with a microphone only to apps holding it |
 | INTERNET, ACCESS_NETWORK_STATE, CHANGE_NETWORK_STATE | The glasses' USB network (head tracking stream), the one-time hand model download |
 | FOREGROUND_SERVICE, FOREGROUND_SERVICE_CONNECTED_DEVICE, RECEIVE_BOOT_COMPLETED | Keeping Pocket XR ready for the glasses' USB plug-in, and hand tracking on the glasses' camera, read over USB, while the user has it on (no FOREGROUND_SERVICE_CAMERA since 1.6.93) |
 | POST_NOTIFICATIONS | The foreground services' notifications and setup prompts |
