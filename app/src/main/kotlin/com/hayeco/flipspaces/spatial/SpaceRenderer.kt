@@ -531,7 +531,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var readable = store.readability
 
     /** 1.6.37: what is behind the windows ([com.hayeco.flipspaces.core.spatial.Wallpaper]). */
-    private val wallpaperGl = WallpaperGl()
+    private val wallpaperGl = WallpaperGl(context)
     private var wallpaperLine: String? = null
 
     /** Unreleased (Crr66): the wallpaper's turn around you ([com.hayeco.flipspaces.core.spatial.Wallpaper.turn]), null for none. */
@@ -775,6 +775,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
         val rest = restHintLine(nowMs)
         return spaceNotice?.takeIf { nowMs < spaceNoticeUntilMs } ?: viewPlan?.needsGlasses?.takeIf { nowMs < viewHintUntilMs } ?: rest
+            // Unreleased (C. R.: "You don't see that something is in progress"): last, as it stays up for as long as it takes.
+            ?: wallpaperGl.makingPercent(SystemClock.uptimeMillis())?.let { str(R.string.space_wallpaper_making, it) }
     }
 
     /**

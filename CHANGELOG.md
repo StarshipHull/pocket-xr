@@ -6,8 +6,20 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 
 - **Your voice can reach a Mac.** A PC screen has a new Microphone setting, off by default. Turn it on, and what the
   glasses or phone hear goes to a Mac with Pocket XR, so a voice app there can hear you. The Mac needs BlackHole, a free
-  virtual microphone, and a Pocket XR for Mac version that is not out yet. Asked for by a tester with an XREAL Aura. A
+  virtual microphone, and Pocket XR for Mac 0.5.27 or later. Asked for by a tester with an XREAL Aura. A
   first version for testing, not tried on glasses yet.
+
+## 1.9.10: Wallpapers that are kept, and PC screens that stay open
+
+- **Going back to a wallpaper you just had should be instant.** Every scene started over each time you switched to it. A
+  finished one is now kept for 5 minutes. To save memory a phone sold with 8 GB keeps one moving scene or four still ones,
+  one with 6 GB keeps two still ones and smaller phones keep none. Asked for by a tester with a Galaxy S20 and a VITURE
+  Luma. Not tried on a phone yet.
+- **You can see that a wallpaper is still being made.** A line under the view says how far it has got. Asked for by the same
+  tester. Not tried on glasses yet.
+- **A PC screen should stay open when its window changes size.** On phones that lock when a window changes size, Pocket XR
+  gives the window a new display instead. Since 1.9.4 a PC screen closed itself when that happened. Found in logs from a
+  vivo phone. Not tried on that phone yet.
 
 ## 1.9.9: Wallpapers that show at once
 
