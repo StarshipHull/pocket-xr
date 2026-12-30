@@ -58,6 +58,8 @@ class FlipSpacesApp : Application() {
         com.hayeco.flipspaces.spatial.HeadTracker.registerUsbWatch(this)
         // 0.5.9: settings a plain display session changed before the process stopped are put back.
         com.hayeco.flipspaces.spatial.PlainDisplaySession.restoreLeftOver(this)
+        // Unreleased (issue #273): the same for a VITURE neckband's picture of its main screen.
+        com.hayeco.flipspaces.spatial.NeckbandMirror.restoreLeftOver(this)
         // 1.1.15: the GitHub update check at app start and every 12 hours, not only when Settings opens. Never on Play.
         UpdateChecker.start(this)
         // Unreleased (Mike, 12 Dec 2026): Google Play's rating sheet after a good Space session. Only the Play build.
