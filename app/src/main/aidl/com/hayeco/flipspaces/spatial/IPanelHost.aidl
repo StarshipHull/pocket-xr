@@ -237,4 +237,10 @@ interface IPanelHost {
      * hint leaves the service.
      */
     String textField(int displayId, long sinceMs) = 49;
+
+    /**
+     * Unreleased (neckband3, issue #273): every root task on every display, private ones included, as "displayId<TAB>"
+     * then rootTaskLines' line. Null when the shell could not tell.
+     */
+    String[] allRootTaskLines() = 50;
 }
