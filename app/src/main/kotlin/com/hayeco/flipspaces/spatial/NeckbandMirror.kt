@@ -45,6 +45,7 @@ object NeckbandMirror {
     private val main = Handler(Looper.getMainLooper())
     private var space = false
     private var padInFront = false
+    private var menuOpen = false
     private var app: Context? = null
     private val settle = Runnable { sync() }
     private var watching = false
@@ -65,13 +66,20 @@ object NeckbandMirror {
         main.postDelayed(settle, SETTLE_MS)
     }
 
+    /** The trackpad's Menu slid in or out: it is seen while it is open. Main thread. */
+    fun trackpadMenu(context: Context, open: Boolean) {
+        if (menuOpen == open) return
+        menuOpen = open
+        trackpadInFront(context, padInFront)
+    }
+
     private fun sync() {
         val context = app ?: return
         if (notHere || !ready(context)) return
-        val hide = MirrorCover.hide(space, padInFront)
+        val hide = MirrorCover.hide(space, padInFront, menuOpen)
         calls.execute {
             if (!hide) {
-                if (hidden) show(if (space) "something else is in front on the main screen" else "the Space closed")
+                if (hidden) show(if (space) if (menuOpen) "the trackpad's Menu is open" else "something else is in front on the main screen" else "the Space closed")
                 return@execute
             }
             if (hidden || notHere) return@execute

@@ -30,6 +30,12 @@ class TrackpadMouse1678Test {
         assertEquals(0.5f, TrackpadMouse.share(960f, 0f, 1920f), 0f)
     }
 
+    @Test fun onlyTheVeryEdgesOpenTheMenuAndTheLauncher() {
+        assertEquals(TrackpadMouse.Edge.MENU, TrackpadMouse.edge(0f))
+        assertEquals(TrackpadMouse.Edge.LAUNCHER, TrackpadMouse.edge(1f))
+        for (y in listOf(0.02f, 0.5f, 0.98f)) assertEquals(null, TrackpadMouse.edge(y))
+    }
+
     @Test fun thePadTakesTheMouseOnlyWithTheSpaceUpAndATouchscreen() {
         assertTrue(TrackpadMouse.padTakesMouse(spaceUp = true, touchscreen = true))
         // The neckband: a mouse alone, so its arrow and clicks stay Android's on the trackpad's screen.

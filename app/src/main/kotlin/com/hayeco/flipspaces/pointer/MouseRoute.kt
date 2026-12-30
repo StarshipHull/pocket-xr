@@ -11,6 +11,7 @@ import android.view.ViewTreeObserver
 import com.hayeco.flipspaces.core.pointer.MouseReport
 import com.hayeco.flipspaces.core.pointer.PhysicalMouse
 import com.hayeco.flipspaces.core.pointer.PointerSignal
+import com.hayeco.flipspaces.core.pointer.TrackpadMouse
 import com.hayeco.flipspaces.spatial.SpaceSession
 
 /**
@@ -85,6 +86,10 @@ object MouseRoute {
 
     private var remoteLogs = 0
 
+    /** Opens the trackpad's Menu, while the trackpad is in front on the main screen. */
+    var openMenu: (() -> Unit)? = null
+    private var edgePress: TrackpadMouse.Edge? = null
+
     /**
      * Unreleased (issue #273): an event on a neckband's main screen while the glasses show the Space alone. The neckband's
      * remote moves an arrow there as a mouse and taps as a finger; nobody sees that screen, so wherever the event is, it
@@ -98,11 +103,26 @@ object MouseRoute {
             Log.i(TAG, "main screen (not seen) to the Space: ${MotionEvent.actionToString(action)}, source 0x${Integer.toHexString(event.source)}, tool ${event.getToolType(0)}, buttons ${event.buttonState}, pointers ${event.pointerCount}, at %.2f %.2f".format(x, y))
         }
         if (action == MotionEvent.ACTION_CANCEL) {
+            edgePress = null
             cancel()
             return true
         }
         // The arrow leaving a window as it presses says nothing of where it goes.
         if (action == MotionEvent.ACTION_HOVER_EXIT || action == MotionEvent.ACTION_OUTSIDE) return true
+        if (action == MotionEvent.ACTION_DOWN) edgePress = TrackpadMouse.edge(y)
+        edgePress?.let { edge ->
+            if (action == MotionEvent.ACTION_UP) {
+                edgePress = null
+                if (TrackpadMouse.edge(y) == edge) {
+                    Log.i(TAG, "a tap at the view's edge: ${edge.name.lowercase()}")
+                    when (edge) {
+                        TrackpadMouse.Edge.LAUNCHER -> SpaceSession.send(com.hayeco.flipspaces.spatial.SpaceCommand.ToggleLauncher)
+                        TrackpadMouse.Edge.MENU -> openMenu?.invoke()
+                    }
+                }
+            }
+            return true
+        }
         val held = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE ||
             action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP
         val scroll = action == MotionEvent.ACTION_SCROLL

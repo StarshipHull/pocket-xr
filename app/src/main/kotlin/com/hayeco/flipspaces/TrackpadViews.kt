@@ -2394,6 +2394,7 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
         buildDrawer()
         drawer.visibility = View.VISIBLE
         drawerScrim.visibility = View.VISIBLE
+        com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadMenu(context, true)
         requestLayout()
         drawer.post {
             drawer.translationX = -drawer.width.toFloat()
@@ -2423,6 +2424,7 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
         drawer.animate().translationX(-drawer.width.toFloat()).setDuration(DRAWER_MS).withEndAction {
             drawer.visibility = View.GONE
             drawerScrim.visibility = View.GONE
+            com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadMenu(context, false)
         }.start()
         drawerScrim.animate().alpha(0f).setDuration(DRAWER_MS).start()
     }

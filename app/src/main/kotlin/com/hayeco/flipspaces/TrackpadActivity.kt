@@ -545,7 +545,11 @@ open class TrackpadActivity : Activity(), PadHost {
         refreshTouchscreen()
         updateFocusable()
         com.hayeco.flipspaces.spatial.NeckbandMirror.listeners += mainScreenSeen
-        if (!cover) com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadInFront(this, true)
+        if (!cover) {
+            com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadMenu(this, screen.drawerOpen)
+            com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadInFront(this, true)
+            MouseRoute.openMenu = { screen.openDrawer() }
+        }
         HandInputManager.trackpadOpened(true)
         // The screen-lock overlay: back from the screen going off (a pocket), the pad is locked.
         if (screenWentOff) {
@@ -654,7 +658,10 @@ open class TrackpadActivity : Activity(), PadHost {
         SpaceSession.activeListeners -= spaceActive
         SpaceSession.dexListeners -= appOverChanged
         com.hayeco.flipspaces.spatial.NeckbandMirror.listeners -= mainScreenSeen
-        if (!cover) com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadInFront(this, false)
+        if (!cover) {
+            com.hayeco.flipspaces.spatial.NeckbandMirror.trackpadInFront(this, false)
+            MouseRoute.openMenu = null
+        }
         GlassesAutoOpen.paused(this)
         CoverTrackpad.paused(this)
         HandInputManager.trackpadOpened(false)
@@ -720,7 +727,8 @@ open class TrackpadActivity : Activity(), PadHost {
 
     // While PC VR is on the glasses its card takes every touch, so nothing moves the Space's pointer underneath.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
-        if (com.hayeco.flipspaces.pcvr.PcVrSession.isOpen) super.dispatchTouchEvent(ev)
+        // PC VR has its own card on the trackpad, which a neckband's glasses do not show: its touches stay the Space's.
+        if (com.hayeco.flipspaces.pcvr.PcVrSession.isOpen && !com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden) super.dispatchTouchEvent(ev)
         else padTakesMouse(ev) || super.dispatchTouchEvent(ev)
 
     /** A mouse's moves and wheel on the phone, likewise. */
