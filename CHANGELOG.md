@@ -4,6 +4,13 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 
 ## Unreleased
 
+- **Your voice can reach a Mac.** A PC screen has a new Microphone setting, off by default. Turn it on, and what the
+  glasses or phone hear goes to a Mac with Pocket XR, so a voice app there can hear you. The Mac needs BlackHole, a free
+  virtual microphone, and a Pocket XR for Mac version that is not out yet. Asked for by a tester with an XREAL Aura. A
+  first version for testing, not tried on glasses yet.
+
+## 1.9.9: Wallpapers that show at once
+
 - **A wallpaper should show as soon as you pick it.** Every scene but Studio took 10 to 30 seconds to appear on a Galaxy
   S20, because the phone makes the sharp moving scene itself, a little at a time so the windows stay smooth. A ready-made
   picture of the scene now shows until then. The app is about 2 MB larger for it. Asked for by a tester with a VITURE
@@ -12,10 +19,9 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   its page in Settings, and going back to Pocket XR does that. The setup now says so, and asks you to keep the code open
   and type it into the notification. Found in logs from a Galaxy S23 Ultra, where ten codes closed unused. Not tried on a
   phone yet.
-- **Your voice can reach a Mac.** A PC screen has a new Microphone setting, off by default. Turn it on, and what the
-  glasses or phone hear goes to a Mac with Pocket XR, so a voice app there can hear you. The Mac needs BlackHole, a free
-  virtual microphone, and a Pocket XR for Mac version that is not out yet. Asked for by a tester with an XREAL Aura. A
-  first version for testing, not tried on glasses yet.
+- **Black video in Disney+ or Plex: phones with Samsung DeX are told to turn DeX on.** While the glasses only mirrored the
+  phone, Pocket XR said the phone can't show protected video on them. With DeX on, it opens these apps full screen on
+  the glasses instead. Reported from a Galaxy S24+. Not tried on that phone yet.
 
 ## 1.9.8: Head tracking on an XREAL One with its USB network off
 
