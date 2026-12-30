@@ -16,6 +16,22 @@ object TrackpadMouse {
     fun hasTouchscreen(deviceSources: List<Int>): Boolean =
         deviceSources.any { it and SOURCE_TOUCHSCREEN == SOURCE_TOUCHSCREEN }
 
+    /**
+     * Unreleased (issue #273: "there's no way to open the menu"): what a tap at the view's very edge opens while the
+     * trackpad and its Home and Menu buttons cannot be seen. The arrow stops at an edge, so it is easy to hit, and it works
+     * whatever window is in front.
+     */
+    enum class Edge { MENU, LAUNCHER }
+
+    /** The edge an arrow [y] down the view (0 the top, 1 the bottom) is at, or null. */
+    fun edge(y: Float): Edge? = when {
+        y <= EDGE -> Edge.MENU
+        y >= 1f - EDGE -> Edge.LAUNCHER
+        else -> null
+    }
+
+    private const val EDGE = 0.012f
+
     /** Where an arrow at [at] is between a screen's usable edges [from] and [to], 0 to 1. */
     fun share(at: Float, from: Float, to: Float): Float = if (to <= from) 0.5f else ((at - from) / (to - from)).coerceIn(0f, 1f)
 

@@ -41,6 +41,7 @@ class MirrorCoverTest {
         assertTrue(MirrorCover.hide(spaceUp = true, trackpadInFront = true))
         assertFalse(MirrorCover.hide(spaceUp = true, trackpadInFront = false))
         assertFalse(MirrorCover.hide(spaceUp = false, trackpadInFront = true))
+        assertFalse(MirrorCover.hide(spaceUp = true, trackpadInFront = true, menuOpen = true))
     }
 
     @Test
