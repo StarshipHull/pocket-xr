@@ -34,6 +34,13 @@ sealed interface PointerSignal {
     data class MoveBy(val dx: Float, val dy: Float) : PointerSignal
 
     /**
+     * Unreleased (issue #273, a VITURE neckband's remote): the cursor at a place in the view, [x] and [y] from 0 (left,
+     * top) to 1 (right, bottom). For an arrow that stops at the edges of a screen nobody sees: its steps alone left the
+     * Space's pointer stuck halfway once the arrow had reached an edge.
+     */
+    data class MoveInView(val x: Float, val y: Float) : PointerSignal
+
+    /**
      * Pinch closed (or trackpad press) at the current cursor. [at] overrides the position.
      * [pinch] marks a hand pinch, which gets the longer tap time of [PinchHold]; [rightHand]
      * says which hand (null when unknown), so that time is learnt per hand.

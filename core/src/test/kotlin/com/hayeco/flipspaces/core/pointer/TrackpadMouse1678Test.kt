@@ -1,5 +1,6 @@
 package com.hayeco.flipspaces.core.pointer
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +21,13 @@ class TrackpadMouse1678Test {
         // The mouse and the stylus share the pointer class bit with the touchscreen, but not its own bit.
         assertFalse(TrackpadMouse.hasTouchscreen(listOf(keyboard, mouse, stylus, touchpad)))
         assertFalse(TrackpadMouse.hasTouchscreen(emptyList()))
+    }
+
+    @Test fun theArrowsPlaceIsItsShareOfTheScreen() {
+        assertEquals(0f, TrackpadMouse.share(36f, 36f, 1079f), 0f)
+        assertEquals(1f, TrackpadMouse.share(1079f, 36f, 1079f), 0f)
+        assertEquals(0f, TrackpadMouse.share(0f, 36f, 1079f), 0f)
+        assertEquals(0.5f, TrackpadMouse.share(960f, 0f, 1920f), 0f)
     }
 
     @Test fun thePadTakesTheMouseOnlyWithTheSpaceUpAndATouchscreen() {

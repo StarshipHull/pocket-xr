@@ -16,6 +16,9 @@ object TrackpadMouse {
     fun hasTouchscreen(deviceSources: List<Int>): Boolean =
         deviceSources.any { it and SOURCE_TOUCHSCREEN == SOURCE_TOUCHSCREEN }
 
+    /** Where an arrow at [at] is between a screen's usable edges [from] and [to], 0 to 1. */
+    fun share(at: Float, from: Float, to: Float): Float = if (to <= from) 0.5f else ((at - from) / (to - from)).coerceIn(0f, 1f)
+
     /**
      * Whether the trackpad's screen hides Android's arrow, sends its mouse events to the Space's pointer and captures the
      * pointer there: only while the Space is up and a finger can still work the trackpad. Unreleased (issue #273): or

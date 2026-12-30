@@ -140,6 +140,10 @@ class PointerController(
             }
             is PointerSignal.MoveTo -> moveCursor(Point(signal.x, signal.y), nowMs, windows, out)
             is PointerSignal.MoveBy -> moveCursor(cursor + Point(signal.dx, signal.dy), nowMs, windows, out)
+            is PointerSignal.MoveInView -> moveCursor(
+                Point(display.left + signal.x * (display.right - display.left), display.top + signal.y * (display.bottom - display.top)),
+                nowMs, windows, out,
+            )
             is PointerSignal.Down -> {
                 signal.at?.let { cursor = clampToDisplay(it) }
                 finish(out)
