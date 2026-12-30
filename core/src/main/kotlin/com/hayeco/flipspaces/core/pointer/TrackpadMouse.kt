@@ -18,7 +18,10 @@ object TrackpadMouse {
 
     /**
      * Whether the trackpad's screen hides Android's arrow, sends its mouse events to the Space's pointer and captures the
-     * pointer there: only while the Space is up and a finger can still work the trackpad.
+     * pointer there: only while the Space is up and a finger can still work the trackpad. Unreleased (issue #273): or
+     * nobody can see the trackpad ([padHidden]): on a neckband the glasses are the main screen's only view, so with the
+     * Space on them Android's arrow moved unseen and the neckband's remote did nothing in the Space.
      */
-    fun padTakesMouse(spaceUp: Boolean, touchscreen: Boolean): Boolean = spaceUp && touchscreen
+    fun padTakesMouse(spaceUp: Boolean, touchscreen: Boolean, padHidden: Boolean = false): Boolean =
+        spaceUp && (touchscreen || padHidden)
 }

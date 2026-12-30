@@ -37,6 +37,13 @@ class MirrorCoverTest {
     }
 
     @Test
+    fun aPromptOrTheHomeScreenIsSeen() {
+        assertTrue(MirrorCover.hide(spaceUp = true, trackpadInFront = true))
+        assertFalse(MirrorCover.hide(spaceUp = true, trackpadInFront = false))
+        assertFalse(MirrorCover.hide(spaceUp = false, trackpadInFront = true))
+    }
+
+    @Test
     fun hiddenUntilShownAgain() {
         assertEquals(0, run(MirrorCover.hideCommand(app().pid().toInt())))
         assertEquals("ignore", op)

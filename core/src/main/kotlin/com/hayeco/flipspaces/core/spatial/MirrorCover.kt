@@ -25,6 +25,9 @@ object MirrorCover {
     /** The answer of [hideCommand] on a device without [OWNER]: nothing to do, now or later. */
     const val NOT_HERE = 3
 
+    /** The overlay is hidden for the Space only while Pocket XR's trackpad has the main screen: anything else there must be seen. */
+    fun hide(spaceUp: Boolean, trackpadInFront: Boolean): Boolean = spaceUp && trackpadInFront
+
     private const val EVERY_S = 1
 
     /** Set by Android as it starts to shut down or restart, before it stops the apps. */
