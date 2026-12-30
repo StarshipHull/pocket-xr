@@ -10,6 +10,8 @@ package com.hayeco.flipspaces.core.spatial
  *
  * The overlay must come back whatever ends Pocket XR (SpaceWalker force-stops it), or the glasses would stay black
  * outside the Space. So the shell keeps a small loop of its own that watches Pocket XR's process and puts the op back.
+ * Android keeps the op over a restart (seen: the glasses were black after one), and no shell runs then to put it back, so
+ * the loop puts it back as soon as Android starts to shut down.
  */
 object MirrorCover {
     /** The neckband's app that draws the main screen over the glasses' display. */
@@ -23,14 +25,17 @@ object MirrorCover {
     /** The answer of [hideCommand] on a device without [OWNER]: nothing to do, now or later. */
     const val NOT_HERE = 3
 
-    private const val EVERY_S = 2
+    private const val EVERY_S = 1
+
+    /** Set by Android as it starts to shut down or restart, before it stops the apps. */
+    private const val SHUTDOWN = "sys.shutdown.requested"
 
     /**
      * Hides the overlay for the process [pid], and leaves a loop behind that shows it again once that process is gone.
      * The loop ends by itself when the overlay was shown again by [showCommand], or when a newer process took over.
      */
     fun hideCommand(pid: Int): List<String> {
-        val loop = "while [ -d /proc/$pid ] && [ \"\$(cat $MARK 2>/dev/null)\" = $pid ]; do sleep $EVERY_S; done; " +
+        val loop = "while [ -d /proc/$pid ] && [ \"\$(cat $MARK 2>/dev/null)\" = $pid ] && [ -z \"\$(getprop $SHUTDOWN)\" ]; do sleep $EVERY_S; done; " +
             "if [ \"\$(cat $MARK 2>/dev/null)\" = $pid ]; then ${show()}; fi"
         return listOf(
             "sh", "-c",

@@ -23,6 +23,7 @@ class MirrorCoverTest {
         assumeTrue("needs /proc and setsid", File("/proc/self").exists() && File("/usr/bin/setsid").exists())
         dir = Files.createTempDirectory("mirror-cover").toFile()
         tool("pm", "exit 0")
+        tool("getprop", "cat ${dir.path}/shutdown 2>/dev/null")
         tool("appops", "echo \$4 > ${dir.path}/op")
     }
 
@@ -51,6 +52,14 @@ class MirrorCoverTest {
         Thread.sleep(2500)
         assertEquals("still hidden while it runs", "ignore", op)
         app.destroyForcibly().waitFor()
+        assertTrue(until { op == "default" && !mark.exists() })
+    }
+
+    @Test
+    fun comesBackBeforeARestart() {
+        run(MirrorCover.hideCommand(app().pid().toInt()))
+        assertEquals("ignore", op)
+        File(dir, "shutdown").writeText("1reboot")
         assertTrue(until { op == "default" && !mark.exists() })
     }
 

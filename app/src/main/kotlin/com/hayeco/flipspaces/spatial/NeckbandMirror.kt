@@ -1,7 +1,11 @@
 package com.hayeco.flipspaces.spatial
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Process
+import androidx.core.content.ContextCompat
 import com.hayeco.flipspaces.Log
 import com.hayeco.flipspaces.core.ShizukuStatus
 import com.hayeco.flipspaces.core.spatial.MirrorCover
@@ -19,6 +23,7 @@ object NeckbandMirror {
     /** Not a neckband: asked once per process, so other phones run no more commands. */
     @Volatile private var notHere = false
     private var hidden = false
+    private var watching = false
 
     /** The Space is on the glasses' display. */
     fun spaceUp(context: Context) {
@@ -29,6 +34,7 @@ object NeckbandMirror {
             when (r.exitCode) {
                 0 -> {
                     hidden = true
+                    watchShutdown(context.applicationContext)
                     Log.i(TAG, "the neckband's picture of its main screen is hidden from the glasses while the Space is up")
                 }
                 MirrorCover.NOT_HERE -> notHere = true
@@ -47,6 +53,22 @@ object NeckbandMirror {
     fun restoreLeftOver(context: Context) {
         if (notHere || !ready(context)) return
         calls.execute { if (!hidden) show("left over from an earlier run", quiet = true) }
+    }
+
+    /** Android keeps the picture hidden over a restart: put back at the shutdown's broadcast, should the shell's loop be late. */
+    private fun watchShutdown(app: Context) {
+        if (watching) return
+        watching = true
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val pending = goAsync()
+                calls.execute {
+                    if (hidden) show("Android shuts down")
+                    pending.finish()
+                }
+            }
+        }
+        ContextCompat.registerReceiver(app, receiver, IntentFilter(Intent.ACTION_SHUTDOWN), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     private fun show(why: String, quiet: Boolean = false) {
