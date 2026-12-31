@@ -737,6 +737,8 @@
     <string name="home_developer">Для разработчиков</string>
     <string name="home_plain_display">Простой дисплей очков без DeX (эксперимент.)</string>
     <string name="home_plain_display_help">С Shizuku: при подключении DeX выключается на время сеанса Пространства, чтобы оно заняло все очки. Каждая изменённая настройка записывается и возвращается, когда Пространство закрывается или очки отключаются; если это не сработает за несколько секунд, DeX вернётся и Пространство откроется как раньше.</string>
+    <string name="home_free_neckband">Освободить очки на VITURE Neckband (эксперимент.)</string>
+    <string name="home_free_neckband_help">С Shizuku: останавливает собственную службу очков на Neckband, чтобы Glasses Bridge мог считывать движения головы. SpaceWalker может остаться без отслеживания головы до перезапуска Neckband.</string>
     <string name="home_channel_glasses_ready">Готовность к очкам</string>
     <string name="home_channel_updates">Обновления</string>
     <string name="home_check_skip_description">Пропустить проверку очков</string>

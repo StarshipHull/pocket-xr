@@ -710,6 +710,8 @@
     <string name="home_developer">개발자</string>
     <string name="home_plain_display">DeX 없는 일반 글래스 디스플레이(실험 기능)</string>
     <string name="home_plain_display_help">Shizuku 사용 시: 글래스를 연결하면 스페이스가 글래스를 가득 채울 수 있도록 스페이스 세션 동안 DeX를 꺼요. 바뀐 설정은 모두 기록해 두었다가 스페이스를 닫거나 글래스를 뽑으면 되돌려요. 몇 초 안에 작동하지 않으면 DeX가 돌아오고 스페이스는 전처럼 열려요.</string>
+    <string name="home_free_neckband">VITURE 넥밴드에서 글래스 사용 권한 확보(실험 기능)</string>
+    <string name="home_free_neckband_help">Shizuku 사용 시: Glasses Bridge가 머리 움직임을 읽을 수 있도록 넥밴드 자체의 글래스 서비스를 중지해요. 넥밴드를 다시 시작할 때까지 SpaceWalker에서 헤드 트래킹이 안 될 수 있어요.</string>
     <string name="home_channel_glasses_ready">글래스 준비</string>
     <string name="home_channel_updates">업데이트</string>
     <string name="home_check_skip_description">글래스 확인 건너뛰기</string>

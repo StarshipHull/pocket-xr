@@ -728,6 +728,8 @@
     <string name="home_developer">Développeur</string>
     <string name="home_plain_display">Écran des lunettes simple sans DeX (expérimental)</string>
     <string name="home_plain_display_help">Avec Shizuku : au branchement, DeX est désactivé pendant la session de l\'Espace pour qu\'il puisse remplir les lunettes. Chaque réglage modifié est noté et rétabli quand l\'Espace se ferme ou que les lunettes sont débranchées ; si cela ne fonctionne pas en quelques secondes, DeX revient et l\'Espace s\'ouvre comme avant.</string>
+    <string name="home_free_neckband">Libérer les lunettes sur un neckband VITURE (expérimental)</string>
+    <string name="home_free_neckband_help">Avec Shizuku : arrête le service de lunettes du neckband pour que Glasses Bridge puisse lire les mouvements de la tête. SpaceWalker peut rester sans suivi de la tête jusqu\'au redémarrage du neckband.</string>
     <string name="home_channel_glasses_ready">Prêt pour les lunettes</string>
     <string name="home_channel_updates">Mises à jour</string>
     <string name="home_check_skip_description">Ignorer la vérification des lunettes</string>

@@ -66,6 +66,8 @@ data class SpaceSettings(
     val ai3d: Boolean = false,
     val ai3dStrength: Int = com.hayeco.flipspaces.core.spatial.Ai3d.DEFAULT_STRENGTH,
     val ai3dProcessor: Boolean = true,
+    /** Unreleased (issue #273), experimental: stop a VITURE neckband's own service for the Glasses Bridge; null when there is none. */
+    val freeNeckbandGlasses: Boolean? = null,
     // 1.6.75: the wallpaper left these settings for a screen of its own (WallpaperActivity), so a change there is never
     // written back over by this screen's older copy.
 )
@@ -372,5 +374,10 @@ private fun DeveloperCard(settings: SpaceSettings, onChange: (SpaceSettings) -> 
             stringResource(if (com.hayeco.flipspaces.platform.ShellAccess.builtIn()) R.string.home_plain_display_help_helper else R.string.home_plain_display_help),
             settings.plainDisplay,
         ) { onChange(settings.copy(plainDisplay = it)) }
+        settings.freeNeckbandGlasses?.let { on ->
+            ToggleRow(null, stringResource(R.string.home_free_neckband), stringResource(R.string.home_free_neckband_help), on) {
+                onChange(settings.copy(freeNeckbandGlasses = it))
+            }
+        }
     }
 }

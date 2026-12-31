@@ -6,9 +6,11 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import com.hayeco.flipspaces.Log
+import com.hayeco.flipspaces.core.ShizukuStatus
 import com.hayeco.flipspaces.core.hands.HandCamera
 import com.hayeco.flipspaces.core.hands.SideCamera
 import com.hayeco.flipspaces.core.spatial.FramerCounts
+import com.hayeco.flipspaces.core.spatial.GlassesHolder
 import com.hayeco.flipspaces.core.spatial.ImuReport
 import com.hayeco.flipspaces.core.spatial.ImuAxisFit
 import com.hayeco.flipspaces.core.spatial.ImuReportType
@@ -18,6 +20,7 @@ import com.hayeco.flipspaces.core.spatial.SourceYawAlign
 import com.hayeco.flipspaces.core.spatial.Vec3
 import com.hayeco.flipspaces.core.spatial.VitureAxes
 import com.hayeco.flipspaces.hands.HandsPrefs
+import com.hayeco.flipspaces.platform.ShizukuBridge
 import com.hayeco.pocketxr.bridge.IGlassesBridge
 import com.hayeco.pocketxr.bridge.IGlassesBridgeCallback
 import java.io.IOException
@@ -432,6 +435,17 @@ class GlassesBridgeLink private constructor(
                 .any { it.vendorId == com.hayeco.flipspaces.core.spatial.VitureImuProtocol.VENDOR && it.productId in LUMA_ULTRA }
         }.getOrDefault(false)
 
+        /** On a VITURE neckband its own service holds the glasses ([GlassesHolder] has the why). Blocking; needs the shell and its switch. */
+        private fun freeGlasses(app: Context) {
+            if (!SpaceStore(app).freeNeckbandGlasses || ShizukuBridge.status(app) != ShizukuStatus.READY) return
+            val r = ShizukuBridge.shell(GlassesHolder.freeCommand())
+            when (r.exitCode) {
+                0 -> Log.i(TAG, "the neckband's own service (${GlassesHolder.OWNER}) held the glasses: stopped, so the bridge can open them")
+                GlassesHolder.NOT_RUNNING -> Unit
+                else -> Log.w(TAG, "the neckband's own service (${GlassesHolder.OWNER}) holds the glasses and could not be stopped: exit ${r.exitCode}, ${r.output.trim()}")
+            }
+        }
+
         /** True when the bridge should read [productId]: it is installed with the SDK. Unreleased: the Luma Ultra too, in 6DoF. */
         fun takes(context: Context, productId: Int): Boolean = !unusable && installed(context)
 
@@ -483,6 +497,7 @@ class GlassesBridgeLink private constructor(
                     bridge.wantSideCameras(wanted)
                     if (wanted) Log.i(TAG, "bridge: asked for the side cameras too, for hands")
                 }
+                freeGlasses(app)
                 val refused = bridge.start(link.callback, IMU_HZ, carina)
                 if (refused != null) {
                     link.closed.set(true)

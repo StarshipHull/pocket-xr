@@ -115,7 +115,7 @@ class SpaceStore(context: Context) {
         }
         e.remove(KEY_VIEW).remove(KEY_IPD).remove(KEY_HANDS_STEER).remove(KEY_PLAIN_DISPLAY)
             .remove(KEY_SEE_THROUGH).remove(KEY_DEX_FULL_SCREEN).remove(KEY_WINDOW_GLOW)
-            .remove(KEY_WINDOW_GLOW_COLOR).remove(KEY_READABILITY)
+            .remove(KEY_WINDOW_GLOW_COLOR).remove(KEY_READABILITY).remove(KEY_FREE_NECKBAND_GLASSES)
             .remove(KEY_AI_3D).remove(KEY_AI_3D_APPS).remove(KEY_AI_3D_STRENGTH).remove(KEY_AI_3D_PROCESSOR)
             .remove(KEY_WALLPAPER).remove(KEY_WALLPAPER_BRIGHTNESS).remove(KEY_WALLPAPER_PICTURE_DEG).remove(KEY_WALLPAPER_TURN_DEG)
             .remove(KEY_WALLPAPER_MOTION).remove(KEY_WALLPAPER_DARKEN).remove("wallpaper_brightness").apply()
@@ -390,6 +390,14 @@ class SpaceStore(context: Context) {
             if (value) e.remove(KEY_PLAIN_DISPLAY_GAVE_UP)
             e.apply()
         }
+
+    /**
+     * Unreleased (issue #273), experimental: stop a VITURE neckband's own service so the Glasses Bridge can read the glasses
+     * ([com.hayeco.flipspaces.core.spatial.GlassesHolder]). Off unless switched on: it leaves SpaceWalker without head tracking.
+     */
+    var freeNeckbandGlasses: Boolean
+        get() = prefs.getBoolean(KEY_FREE_NECKBAND_GLASSES, false)
+        set(value) = prefs.edit().putBoolean(KEY_FREE_NECKBAND_GLASSES, value).apply()
 
     /** 1.6.61: the phone build (Build.FINGERPRINT) on which the plain display session cannot work, or null. */
     var plainDisplayGaveUp: String?
@@ -1101,6 +1109,7 @@ class SpaceStore(context: Context) {
         private const val KEY_DEX_FULL_SCREEN = "dex_full_screen"
         private const val KEY_PLAIN_DISPLAY = "plain_display"
         private const val KEY_PLAIN_DISPLAY_GAVE_UP = "plain_display_gave_up"
+        private const val KEY_FREE_NECKBAND_GLASSES = "free_neckband_glasses"
         private const val KEY_WINDOW_GLOW = "window_glow_122"
         private const val KEY_WINDOW_GLOW_COLOR = "window_glow_color_122"
         private const val KEY_READABILITY = "readability"

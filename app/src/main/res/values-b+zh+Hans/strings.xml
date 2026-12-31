@@ -710,6 +710,8 @@
     <string name="home_developer">开发者</string>
     <string name="home_plain_display">不使用 DeX 的普通眼镜显示（实验性）</string>
     <string name="home_plain_display_help">配合 Shizuku：插上眼镜时，会在空间会话期间关闭 DeX，让空间铺满眼镜。每项更改的设置都会被记录，并在空间关闭或拔下眼镜时恢复；如果几秒内不起作用，DeX 会恢复，空间照常打开。</string>
+    <string name="home_free_neckband">释放 VITURE 颈环上的眼镜（实验性）</string>
+    <string name="home_free_neckband_help">配合 Shizuku：停止颈环自带的眼镜服务，让 Glasses Bridge 能读取头部动作。在颈环重启之前，SpaceWalker 可能没有头部追踪。</string>
     <string name="home_channel_glasses_ready">眼镜就绪</string>
     <string name="home_channel_updates">更新</string>
     <string name="home_check_skip_description">跳过眼镜检查</string>

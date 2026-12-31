@@ -38,6 +38,7 @@ class SpatialActivity : ComponentActivity() {
         enableEdgeToEdge()
         val monitor = DisplayMonitor(this)
         val store = SpaceStore(this)
+        val neckband = runCatching { packageManager.getPackageInfo(com.hayeco.flipspaces.core.spatial.GlassesHolder.OWNER, 0) }.isSuccess
         setContent {
             FlipSpacesTheme {
                 val displays by monitor.displays().collectAsStateWithLifecycle(monitor.snapshot())
@@ -45,7 +46,7 @@ class SpatialActivity : ComponentActivity() {
                 val head by HeadTracker.status.collectAsStateWithLifecycle()
                 val space by SpaceSession.state.collectAsStateWithLifecycle()
                 val host by PanelHost.state.collectAsStateWithLifecycle()
-                fun saved() = SpaceSettings(store.screen(false).sizeFactor, store.screen(true).sizeFactor, store.handsSteer, store.stereo, store.ipdMm, store.plainDisplay, store.windowGlowPercent, store.windowGlowColor, store.readability, store.ai3d, store.ai3dStrength, store.ai3dProcessor)
+                fun saved() = SpaceSettings(store.screen(false).sizeFactor, store.screen(true).sizeFactor, store.handsSteer, store.stereo, store.ipdMm, store.plainDisplay, store.windowGlowPercent, store.windowGlowColor, store.readability, store.ai3d, store.ai3dStrength, store.ai3dProcessor, store.freeNeckbandGlasses.takeIf { neckband })
                 var settings by remember { mutableStateOf(saved()) }
                 val shizuku = remember(resumes, host) { ShizukuBridge.status(this) }
                 val glasses = DisplaySelector.state(displays, choices.preferredDisplayId) as? GlassesState.Connected
@@ -93,6 +94,7 @@ class SpatialActivity : ComponentActivity() {
                         store.ai3d = it.ai3d
                         store.ai3dStrength = it.ai3dStrength
                         store.ai3dProcessor = it.ai3dProcessor
+                        it.freeNeckbandGlasses?.let { on -> store.freeNeckbandGlasses = on }
                         // 0.5.9: the field of view and stereo change the hands' projection too.
                         com.hayeco.flipspaces.hands.HandFeed.resize()
                         SpaceSession.send(SpaceCommand.SettingsChanged)
