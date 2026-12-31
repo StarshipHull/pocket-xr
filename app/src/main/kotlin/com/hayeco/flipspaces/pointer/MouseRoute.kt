@@ -86,6 +86,8 @@ object MouseRoute {
     /** Test build neckband5 (#273): one finger on the Space's own window, as a mouse ([TouchAsMouse]). */
     private val touch = com.hayeco.flipspaces.core.pointer.TouchAsMouse()
     private val touchLogged = mutableSetOf<String>()
+    private var touchLines = 0
+    private const val MAX_TOUCH_LINES = 400
 
     /**
      * Test build neckband5 (#273, SpaceWalker mode on a VITURE neckband: the Neckband Remote app's finger touches reached
@@ -99,12 +101,21 @@ object MouseRoute {
         if (touchLogged.size < 8 && touchLogged.add(device)) {
             Log.i(TAG, "a touch on the Space's own window (display $displayId, source 0x${Integer.toHexString(event.source)}, tool ${event.getToolType(0)}, from $device): it moves the Space's pointer, a tap clicks")
         }
+        // Test build neckband6 (#273): every touch's down, up and cancel, to see which taps click (at most 400 lines a run).
+        val action = event.actionMasked
+        val logged = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+        if (logged && touchLines <= MAX_TOUCH_LINES) touchLines++
         val reports = when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> touch.onDown(event.x, event.y, event.eventTime)
             MotionEvent.ACTION_MOVE -> touch.onMove(event.x, event.y, event.eventTime)
             MotionEvent.ACTION_UP -> touch.onUp(event.x, event.y, event.eventTime)
             MotionEvent.ACTION_CANCEL -> touch.onCancel(event.eventTime)
             else -> emptyList()
+        }
+        if (logged && touchLines <= MAX_TOUCH_LINES) {
+            val did = reports.joinToString(", ") { r -> if (r.dx != 0f || r.dy != 0f) "move" else if (r.buttons != 0) "press" else "let go" }.ifEmpty { "nothing" }
+            Log.i(TAG, "Space window touch ${MotionEvent.actionToString(action)} at %.0f, %.0f on display $displayId, %d ms after its down: %s".format(event.x, event.y, event.eventTime - event.downTime, did) +
+                if (touchLines == MAX_TOUCH_LINES) " (no more of these lines this run)" else "")
         }
         if (reports.isEmpty()) return true
         // Not [used]: a finger is no mouse, so the hands are not set aside for it.
