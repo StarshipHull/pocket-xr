@@ -96,6 +96,11 @@ internal class NoteWords(val title: String, val body: String, val tried: String)
 @Composable
 internal fun words(topic: WhatsNew.Topic): NoteWords {
     val (t, b, r) = when (topic) {
+        WhatsNew.Topic.NETFLIX_AURA -> Triple(R.string.whats_new_netflix_aura_title, R.string.whats_new_netflix_aura_body, R.string.whats_new_netflix_aura_tried)
+        WhatsNew.Topic.WALLPAPER_SAVED -> Triple(R.string.whats_new_wallpaper_saved_title, R.string.whats_new_wallpaper_saved_body, R.string.whats_new_wallpaper_saved_tried)
+        WhatsNew.Topic.LAUNCHER_JUMP -> Triple(R.string.whats_new_launcher_jump_title, R.string.whats_new_launcher_jump_body, R.string.whats_new_launcher_jump_tried)
+        WhatsNew.Topic.PLUG_IN_STICK -> Triple(R.string.whats_new_plug_in_stick_title, R.string.whats_new_plug_in_stick_body, R.string.whats_new_plug_in_stick_tried)
+        WhatsNew.Topic.STEADY_SOUND -> Triple(R.string.whats_new_steady_sound_title, R.string.whats_new_steady_sound_body, R.string.whats_new_steady_sound_tried)
         WhatsNew.Topic.REPLUG_SHAKE -> Triple(R.string.whats_new_replug_shake_title, R.string.whats_new_replug_shake_body, R.string.whats_new_replug_shake_tried)
         WhatsNew.Topic.SIDE_CAMERAS -> Triple(R.string.whats_new_side_cameras_title, R.string.whats_new_side_cameras_body, R.string.whats_new_side_cameras_tried)
         WhatsNew.Topic.HAND_SCROLL -> Triple(R.string.whats_new_hand_scroll_title, R.string.whats_new_hand_scroll_body, R.string.whats_new_hand_scroll_tried)

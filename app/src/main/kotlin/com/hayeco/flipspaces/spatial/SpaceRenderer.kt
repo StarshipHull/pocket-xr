@@ -3404,7 +3404,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val nowMs = SystemClock.uptimeMillis()
         xr.frame(nowMs)
         stepKeyboard(nowMs)
-        if (xr.visible(nowMs)) xr.hover(if (keyboardShown) pointerRays().filterNot(::keyboardTakes) else pointerRays(), nowMs)
+        if (xr.visible(nowMs)) xr.hover(if (keyboardShown) pointerRays().filterNot(::keyboardTakes) else pointerRays(), nowMs, frameClockMs)
         if (launcher.isOpen == launcherWasOpen) return
         launcherWasOpen = launcher.isOpen
         // 1.6.78 (issue #313): with the Space holding the keys, it keeps them when the launcher closes.

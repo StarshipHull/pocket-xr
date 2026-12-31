@@ -297,6 +297,16 @@ object Wallpaper {
         /** One picture is there: enough for the still picture of a scene too heavy to move ([WallpaperLoad]). */
         val firstMade: Boolean get() = everyS == 0 || making >= first + 1
 
+        private val start = first
+
+        /** The [n]th picture made (0 the first) is still in its layer, not drawn over by a later one ([SceneFile] reads the first two). */
+        fun stillThere(n: Int): Boolean = making < start + n + Live.LIVING_LAYERS
+
+        /** The first two pictures came from a file ([SceneFile]): on from there as if just made. Only before any band. */
+        fun restored() {
+            if (everyS > 0) making = first + 2
+        }
+
         /** Rows made since the start, for how far along the first pictures are ([WallpaperProgress]). */
         val rowsMade: Int get() = (making - first) * rows + row
 

@@ -1605,6 +1605,7 @@ class SpaceActivity : Activity() {
         PanelHost.onReady -= closeFilmLeft
         main.removeCallbacks(settleWithoutHold)
         main.removeCallbacks(askOnScreen)
+        main.removeCallbacks(recheckLayer)
         checkingStage = null
         // Nothing of the Space covers the glasses while it is not in front.
         presentation?.let { runCatching { it.hide() } }
@@ -1773,6 +1774,14 @@ class SpaceActivity : Activity() {
                 main.post { onScreenReply(stage, reply) }
                 return@spaceOnScreen
             }
+            // The Space's layer is back in DeX's hidden Desk: its frames prove nothing, and it is lifted out again.
+            if (OnScreen.layerLost(reply)) {
+                main.post {
+                    if (checkingStage == ShowStage.FULL_SCREEN_TASK && stage == checkingStage) guardedHold("the Space's layer went back to DeX's Desk") {}
+                    onScreenReply(stage, reply)
+                }
+                return@spaceOnScreen
+            }
             // 0.5.20: SurfaceFlinger presents the Space's layer only
             // where it is shown, so its own --latency table, with frames presented in the last second,
             // is proof the glasses show it whatever the HWC tables say.
@@ -1805,6 +1814,10 @@ class SpaceActivity : Activity() {
                 // 0.5.25: the switch is refused while DeX's chrome covers the record's rows.
                 GlassesWarp.chromeOverRecord = chrome?.any == true
                 GlassesWarp.recheckChrome = { main.post(recheckChrome) }
+                if (stage == ShowStage.FULL_SCREEN_TASK) {
+                    main.removeCallbacks(recheckLayer)
+                    main.postDelayed(recheckLayer, LAYER_RECHECK_MS)
+                }
                 if (stage == ShowStage.FULL_SCREEN_TASK && chrome?.any == true) main.postDelayed(recheckChrome, CHROME_RECHECK_MS)
                 if (sessionToken != 0) PlainDisplaySession.seen(sessionToken, reply.substringBefore(';'))
                 // 0.5.37 (Mike: after switching the glasses to Full SBS, completely black until Home is pressed; vc57: the
@@ -1831,6 +1844,21 @@ class SpaceActivity : Activity() {
                 if (stage == ShowStage.FULL_SCREEN_TASK) fullScreenSeen = true
                 Log.i(MODE_TAG, "no reload: the Space ${stage.label} on display $openedOn is kept; ${step.asked} checks could not tell whether the glasses show it and nothing says they do not (last: ${reply.take(240)})")
                 if (stage != ShowStage.FULL_SCREEN_TASK) dexFullScreen("the Space shows ${stage.label} (not confirmed, not refuted)")
+            }
+        }
+    }
+
+    /** Seen once isn't enough: a slow DeX animation may end, and take the Space's layer back, after the check that saw it. */
+    private val recheckLayer = Runnable {
+        if (isFinishing || isDestroyed) return@Runnable
+        val id = openedOn
+        PanelHost.spaceOnScreen(id) { reply ->
+            if (!OnScreen.layerLost(reply)) return@spaceOnScreen
+            main.post {
+                if (isFinishing || isDestroyed || openedOn != id || checkingStage != null || !spaceRuns) return@post
+                Log.w(MODE_TAG, "the Space was seen on display $id and no longer is: ${reply.take(400)}")
+                fullScreenSeen = false
+                confirmOnScreen(ShowStage.FULL_SCREEN_TASK, "its layer went back to DeX's Desk")
             }
         }
     }
@@ -2427,6 +2455,7 @@ class SpaceActivity : Activity() {
 
         /** 0.5.24: when DeX's chrome is read again after the hold. */
         private const val CHROME_RECHECK_MS = 1_000L
+        private const val LAYER_RECHECK_MS = 2_500L
 
         /** 0.5.26: how often the composition is read while the glasses warp. */
         private const val RECORD_COVER_EVERY_MS = 1_000L
