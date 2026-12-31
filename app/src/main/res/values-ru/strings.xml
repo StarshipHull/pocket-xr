@@ -70,6 +70,7 @@
     <string name="space_task_bluetooth_access">Доступ к Bluetooth</string>
     <string name="space_fit_video_on">Вписать видео: 16:9, раскладка телефона</string>
     <string name="space_fit_video_off">Вписать видео: выкл.</string>
+    <string name="space_fit_video_back_hint">«Вписать видео» держит плеер на весь экран. Нажмите «Вписать видео» ещё раз, чтобы выйти.</string>
     <string name="space_lock_screens_on">Блокировка экранов включена</string>
     <string name="space_shape">Форма %1$s</string>
     <string name="space_pick_app_for">Выберите приложение для %1$s</string>
@@ -155,8 +156,7 @@
     <string name="pad_games">Игры</string>
     <string name="pad_glasses">Очки</string>
     <string name="pad_developer">Для разработчиков</string>
-    <string name="pad_label_on">%1$s: ВКЛ.</string>
-    <string name="pad_label_off">%1$s: ВЫКЛ.</string>
+    <string name="pad_space_open">Пространство открыто</string>
     <string name="pad_label_value">%1$s: %2$s</string>
     <string name="pad_shape_of">Форма %1$s</string>
     <string name="pad_side_by_side_in">3D бок о бок в %1$s</string>
@@ -266,6 +266,8 @@
     <string name="pad_new_windows_curve_percent">Изгиб новых окон: %1$d %%</string>
     <string name="pad_new_windows_size">Размер новых окон: %1$d %%</string>
     <string name="pad_new_windows_distance">Расстояние до новых окон: %1$s м</string>
+    <string name="pad_immersive_flat">Плоский экран в погружении</string>
+    <string name="pad_immersive_flat_subtitle">Погружение открывается плоским, а не изогнутым</string>
     <string name="pad_smaller">Меньше</string>
     <string name="pad_bigger">Больше</string>
     <string name="pad_curve_flat">Плоско</string>
@@ -578,7 +580,7 @@
     </plurals>
     <string name="hands_could_not_save">Не удалось сохранить модель</string>
     <string name="hands_download_failed">Ошибка скачивания: %1$s</string>
-    <string name="hands_no_camera">У этих очков нет камеры для отслеживания рук (у XREAL Aura она есть). Трекпад и Пространственная мышь работают как обычно.</string>
+    <string name="hands_no_camera">У этих очков нет камеры для отслеживания рук (она есть у XREAL Aura, у XREAL One с XREAL Eye и у VITURE Luma Pro, Luma Ultra и Beast, но не у Phantom Beast). Трекпад и Пространственная мышь работают как обычно.</string>
     <string name="hands_needs_camera_permission">Разрешение на камеру (Android требует его перед доступом к USB-камере)</string>
     <string name="hands_needs_usb_access">Доступ по USB к %1$s</string>
     <string name="hands_needs_model">Скачать модель рук MediaPipe (около 7,5 МБ, один раз)</string>
@@ -621,7 +623,6 @@
     <string name="home_spatial_reset_done">Настройки пространственных окон вернулись к значениям Pocket XR по умолчанию.</string>
     <string name="home_display_number">Дисплей %1$d</string>
     <string name="home_display_went_away">Дисплей очков пропал.</string>
-    <string name="home_glasses_report_saved">Отчёт об очках сохранён: %1$s</string>
     <string name="home_glasses_report_not_saved">Отчёт об очках создан (не сохранён)</string>
     <string name="home_keep_phone_app_open">Не закрывайте приложение на телефоне, чтобы пользоваться очками.</string>
     <string name="home_basic_surface_failed">%1$s Простая поверхность тоже не сработала: %2$s</string>
@@ -710,6 +711,16 @@
     <string name="home_screen_size_help" formatted="false">Установите их равными размеру дисплея в самих очках (Display size в их меню). Для полного вида поставьте Display size 100 % в очках и здесь; 130 % шире их панелей и обрезает края. Размер для 3D читается из журнала самих очков, когда коррекция в очках его включает.</string>
     <string name="home_readability">Читаемость</string>
     <string name="home_readability_help">Крупнее текст в каждом окне (на треть), для очков 1080p. Размер окон не меняется; при выключении каждое окно возвращается как было.</string>
+    <string name="home_ai_3d">ИИ 3D (экспериментально)</string>
+    <string name="home_ai_3d_help">Придаёт глубину плоским изображениям и видео в окне, которым вы пользуетесь. Сначала включите ниже 3D и 3D-режим самих очков. Сильно нагружает телефон: он может нагреваться и быстрее разряжаться. Не используется для окон, которые уже в 3D «бок о бок», и для экранов ПК. Чтобы включить только для одного окна, используйте кнопку AI над окном или меню.</string>
+    <string name="pad_ai_3d_in">ИИ 3D в %1$s (экспериментально)</string>
+    <string name="pad_ai_3d_subtitle">Придаёт глубину плоским изображениям и видео. Телефон сильно нагружается и может нагреваться.</string>
+    <string name="space_ai_3d_on">ИИ 3D включено (экспериментально)</string>
+    <string name="space_ai_3d_off">ИИ 3D выключено</string>
+    <string name="space_ai_3d_needs_3d">ИИ 3D: чтобы видеть глубину, очки должны быть в 3D</string>
+    <string name="home_ai_3d_strength">Глубина ИИ 3D: %1$d из %2$d</string>
+    <string name="home_ai_3d_graphics">Выполнять на графическом чипе</string>
+    <string name="home_ai_3d_processor">Выполнять на процессоре</string>
     <string name="home_stereo">3D: окна на настоящей глубине</string>
     <string name="home_stereo_help">Вкл.: у каждого глаза своё изображение, поэтому окна стоят на своём расстоянии. Выкл.: одно изображение в обоих глазах, самое стабильное. Кнопка 3D / 2D в лаунчере тоже переключает это. Расстояние между глазами для 3D: %1$.0f mm</string>
     <string name="home_window_glow_percent">Подсветка окна: %1$d %%</string>
@@ -759,6 +770,7 @@
     <string name="home_logs_not_zipped">Не удалось собрать журналы: %1$s</string>
     <string name="home_logs_not_attached">Не удалось прикрепить журналы: %1$s</string>
     <string name="home_logs_no_email_app">Почтовое приложение не найдено. Журналы сохранены как %1$s.</string>
+    <string name="home_logs_which_email_app">Отправить журналы по почте через</string>
     <string name="home_backup_cannot_open">не удалось открыть файл</string>
     <string name="home_backup_not_settings_file">Это не файл настроек Pocket XR.</string>
     <string name="home_backup_newer_file">Этот файл от более новой версии Pocket XR. Сначала обновите Pocket XR.</string>
@@ -790,6 +802,8 @@
     <string name="sys_pcvr_no_steam_line">Установите Steam и SteamVR на PC, затем попробуйте снова.</string>
     <string name="sys_pcvr_no_alvr_title">ALVR не настроен на %1$s</string>
     <string name="sys_pcvr_no_alvr_line">Установите ALVR streamer на PC и откройте его один раз.</string>
+    <string name="sys_pcvr_blocked_title">Windows блокирует PC VR на %1$s</string>
+    <string name="sys_pcvr_blocked_line">Smart App Control не загружает файлы ALVR, потому что они не подписаны.</string>
     <string name="sys_pcvr_starting_steamvr_on">Запускаем SteamVR на %1$s</string>
     <string name="sys_pcvr_connecting_steamvr">Подключение к SteamVR</string>
     <string name="sys_pcvr_no_helper_line">Запустите SteamVR на PC или помощник Pocket XR на PC.</string>
@@ -865,7 +879,8 @@
     <string name="core_settings_home">Открыть настройки</string>
     <string name="core_settings_home_hint">Перейдите в «Подключенные устройства», «Samsung DeX», включите его и вернитесь.</string>
     <string name="core_mirror_message_other">Очки в режиме дублирования, поэтому приложения не могут открыться в них. Телефон должен расширять экран на очки, а не копировать его: шаги ниже.</string>
-    <string name="core_mirror_only_no_dex">Этот телефон только дублирует свой экран на очки. Android не даёт открыть на них ни одно приложение, даже через Shizuku. Для Pocket XR нужен Samsung DeX или телефон, который умеет расширять экран на очки.</string>
+    <string name="mirror_only_title">Pocket XR не может открыться на этих очках</string>
+    <string name="core_mirror_only_no_dex">Этот телефон только дублирует свой экран на очки. Android не даёт открыть на них ни одно приложение, даже с помощником Pocket XR. Для Pocket XR нужен Samsung DeX или телефон, который умеет расширять экран на очки.</string>
     <string name="core_settings_developer">Открыть «Для разработчиков»</string>
     <string name="core_settings_developer_hint">В разделе «Для разработчиков» включите \"Force desktop mode\", \"Enable freeform windows\", \"Force activities to be resizable\", а также \"Enable desktop experience features\", если он есть. Затем перезагрузите телефон и подключите очки. На вашем телефоне названия могут немного отличаться.</string>
     <string name="core_settings_home_other_hint">Найдите настройки внешнего дисплея или режима рабочего стола и переключите очки с дублирования на расширение. Если их нет, включите раздел «Для разработчиков» и используйте указанные там переключатели.</string>
@@ -1100,6 +1115,11 @@
     <string name="spatial_head_searching">Ищем USB-сеть очков.</string>
     <string name="spatial_head_no_network">Нет USB-сети к очкам. Android показывает: %1$s. Возможно, %2$s не поднял интерфейс NCM или ECM очков.</string>
     <string name="spatial_head_no_networks">нет сетей</string>
+    <string name="spatial_head_one_no_network">USB-сеть очков выключена. Отслеживание головы идёт через неё, поэтому пока окна поворачиваются вместе с головой.</string>
+    <string name="spatial_head_one_net_access">Разрешите доступ к USB, когда Android спросит, чтобы Pocket XR мог её включить. Если Android не спрашивает, отключите очки и подключите их снова.</string>
+    <string name="spatial_head_one_net_already_on">Очки сообщают, что сеть включена, но телефон её не видит. Отключите их и подключите снова.</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR попросил очки включить сеть, но она не появилась. Отключите их и подключите снова.</string>
+    <string name="spatial_head_one_net_failed">Pocket XR не смог попросить очки включить сеть. Отключите их и подключите снова.</string>
     <string name="spatial_head_hid_glasses">Эти очки (USB %1$04X:%2$04X) передают отслеживание головы по USB HID, как семейство XREAL Air, а не по USB-сети. Pocket XR читает его по HID только на Air, Air 2, Air 2 Pro и Air 2 Ultra, поэтому на этих очках отслеживание головы пока недоступно; Пространство остаётся привязанным к голове. Интерфейсы USB: %3$s.</string>
     <string name="spatial_head_none_listed">нет в списке</string>
     <string name="spatial_head_viture_beast_off">Отслеживание головы VITURE выключено для VITURE Beast (USB %1$04X:%2$04X), поэтому Пространство остаётся перед вами и поворачивается вместе с головой. Включите отслеживание головы VITURE на экране отслеживания головы, чтобы осматривать Пространство.</string>
@@ -1130,6 +1150,7 @@
     <string name="spatial_depth_glasses_menu">Сначала включите 3D в меню очков</string>
     <string name="spatial_depth_glasses_button">Переключайте 2D и 3D на самих очках</string>
     <string name="spatial_steady_turn_on_6dof">Режим Steady в 6DoF: включите 6DoF в меню очков (Spatial Display), чтобы экран оставался на месте, когда вы двигаетесь</string>
+    <string name="spatial_glasses_hold_on">Режим якоря очков держит окна на месте. Нажмите их кнопку ещё раз, чтобы окна были вокруг вас</string>
     <string name="spatial_steady_not_kept">Режим Steady выключен: эти очки перезапускаются при включении Ultrawide и возвращаются без него</string>
     <string name="spatial_steady_turn_off_6dof">Режим Steady выключен: снова выключите 6DoF в меню очков и используйте Follow mode с выключенным Stabilizer</string>
     <string name="spatial_lock_label">Блокировка экранов</string>
@@ -1137,8 +1158,6 @@
     <string name="spatial_lock_short_on">Заблок.</string>
     <string name="spatial_lock_notice">Экраны заблокированы. Разблокируйте их кнопкой «Блок.» или в Меню.</string>
     <string name="spatial_lock_subtitle">Окна остаются на месте. Клики, прокрутка и ввод текста работают.</string>
-    <string name="spatial_lock_row_on">Блокировка экранов: ВКЛ.</string>
-    <string name="spatial_lock_row_off">Блокировка экранов: ВЫКЛ.</string>
     <string name="spatial_lock_description_on">Блокировка экранов включена. Окна нельзя перемещать или менять их размер. Нажмите, чтобы разблокировать.</string>
     <string name="spatial_lock_description_off">Блокировка экранов выключена. Нажмите, чтобы закрепить все окна на месте.</string>
     <string name="spatial_level_not_a_number">значение не является числом</string>
@@ -1200,6 +1219,7 @@
     <string name="spatial_card_close_window">Закрыть окно</string>
     <string name="spatial_wide_view">Широкий вид</string>
     <string name="spatial_wide_view_tip">«Широкий вид» даёт этому приложению горизонтальный экран. Некоторые приложения плохо выглядят; нажмите снова, чтобы выключить.</string>
+    <string name="spatial_stale_density_hint">Если размер текста неправильный, нажмите круглую стрелку над этим окном, чтобы перезапустить приложение.</string>
     <string name="spatial_wide_view_cannot_disable">Это приложение работает только в горизонтальном режиме, поэтому «Широкий вид» остаётся включённым.</string>
     <string name="spatial_fix_open_shizuku">Открыть Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Разрешить Pocket XR в Shizuku</string>
@@ -1210,7 +1230,7 @@
     <string name="spatial_flat_no_permission_reason">Shizuku запущен, но ещё не разрешил Pocket XR. Разрешите в запросе Shizuku на телефоне.</string>
     <string name="spatial_flat_not_installed">Плоский режим: Shizuku не установлен</string>
     <string name="spatial_flat_not_installed_reason">Панелям приложений нужен Shizuku из Google Play, запущенный через отладку по Wi-Fi.</string>
-    <string name="spatial_sbs_on_notice">3D бок о бок: каждый глаз видит свою половину</string>
+    <string name="spatial_sbs_on_notice">3D бок о бок: только для видео, разделённых на две половины</string>
     <string name="spatial_sbs_mono_notice">3D бок о бок: переключите очки на 3D, чтобы видеть глубину</string>
     <string name="spatial_sbs_switching_notice">3D бок о бок: переключаем очки на 3D</string>
     <string name="spatial_sbs_off_notice">3D бок о бок выключено</string>

@@ -11,7 +11,6 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- M3-spatial: find the glasses' USB network and read their sensor stream over it
          (INTERNET above covers the TCP connection). -->
@@ -83,6 +82,11 @@
         </intent>
         <intent>
             <action android:name="android.settings.EXTERNAL_DISPLAY_SETTINGS" />
+        </intent>
+        <!-- Send logs: the email apps ([SendLogs]). -->
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
         </intent>
         <!-- OpenXR: the Khronos runtime broker, which lets people pick Pocket XR as their runtime. -->
         <package android:name="org.khronos.openxr.runtime_broker" />
@@ -201,6 +205,22 @@
                 android:value="true" />
         </activity>
 
+        <!-- Unreleased (Presentation mode, for glasses a phone only mirrors to): the trackpad over the Space on the
+             phone, started by the Space in its own task (no task affinity of its own is used, as it is never started
+             as a new task), see-through so the Space stays started under it. -->
+        <activity
+            android:name=".PresentedTrackpadActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|fontWeightAdjustment"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/manifest_trackpad"
+            android:resizeableActivity="true"
+            android:screenOrientation="unspecified"
+            android:showWhenLocked="true"
+            android:supportsPictureInPicture="false"
+            android:theme="@style/Theme.FlipSpaces.Trackpad.Presented"
+            android:windowSoftInputMode="adjustNothing|stateHidden" />
+
         <!-- M3-spatial setup on the phone: mode, Shizuku setup, app panels, Space settings. -->
         <activity
             android:name=".SpatialActivity"
@@ -248,6 +268,12 @@
             android:exported="false"
             android:label="@string/manifest_tour" />
 
+        <!-- Unreleased: what changed, once after an update, and from Settings and the Menu at any time. -->
+        <activity
+            android:name=".WhatsNewActivity"
+            android:exported="false"
+            android:label="@string/manifest_whats_new" />
+
         <!-- Diagnostics for the glasses' head tracking stream. -->
         <activity
             android:name=".HeadTrackingActivity"
@@ -286,12 +312,13 @@
                 android:value="0" />
         </activity>
         <!-- This phone's own screen as a window of the Space (phonescreen.PhoneScreenActivity): opened on a Space panel like
-             an app (exported, so the panel host can start it), where it shows a mirror of the phone's screen made by the
+             an app (exported for the panel host only: see SpaceActivity's permission), where it shows a mirror of the phone's screen made by the
              panel service. In the main process, where that service is bound. Its own task affinity and singleTask, as the
              PC screens have. -->
         <activity
             android:name=".phonescreen.PhoneScreenActivity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/phone_screen_tile"
             android:icon="@drawable/ic_phone_screen_tile"
             android:taskAffinity="com.hayeco.flipspaces.phonescreen"
@@ -301,12 +328,13 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode"
             android:theme="@android:style/Theme.Black.NoTitleBar" />
         <!-- PC screens, first proof: a PC's screen streamed from Sunshine or Apollo, opened on a Space panel like an app
-             (exported, so the panel host can start it). Its own process: moonlight-common-c holds one connection per
+             (exported for the panel host only: see SpaceActivity's permission). Its own process: moonlight-common-c holds one connection per
              process. Its own task affinity: with the app's default one, a start of the app on the phone (the ready
              notification's tap) brought the PC screen's task off its panel (18 Nov 2026). -->
         <activity
             android:name=".pcscreen.PcScreenActivity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/pc_screen_tile"
             android:icon="@drawable/ic_pcvr_tile"
             android:process=":pcscreen"
@@ -324,6 +352,7 @@
         <activity
             android:name=".pcscreen.PcScreen2Activity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/pc_screen_tile_2"
             android:icon="@drawable/ic_pcvr_tile"
             android:process=":pcscreen2"
@@ -340,6 +369,7 @@
         <activity
             android:name=".pcscreen.PcScreen3Activity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/pc_screen_tile_3"
             android:icon="@drawable/ic_pcvr_tile"
             android:process=":pcscreen3"
@@ -356,6 +386,7 @@
         <activity
             android:name=".pcscreen.PcScreen4Activity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/pc_screen_tile_4"
             android:icon="@drawable/ic_pcvr_tile"
             android:process=":pcscreen4"
@@ -372,6 +403,7 @@
         <activity
             android:name=".pcscreen.PcScreen5Activity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/pc_screen_tile_5"
             android:icon="@drawable/ic_pcvr_tile"
             android:process=":pcscreen5"
@@ -388,6 +420,7 @@
         <activity
             android:name=".pcscreen.PcScreen6Activity"
             android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:label="@string/pc_screen_tile_6"
             android:icon="@drawable/ic_pcvr_tile"
             android:process=":pcscreen6"
@@ -410,11 +443,14 @@
 
         <!-- 1.1.0: the pointer accessibility service and the notification listener are in the Pocket XR
              add-on (the addon module), so this app declares neither and Google's install check does not block it. -->
-        <!-- Reads the glasses camera over USB and runs hand tracking while Pocket XR is in use. -->
+        <!-- Reads the glasses camera over USB and runs hand tracking while Pocket XR is in use. 1.6.93: type
+             connectedDevice, not camera (Google Play rejected 1.6.92's camera type, 15 December 2026). The camera is
+             read straight over USB (UvcCameraSession), not through Android's camera service, so the camera type
+             was never what let hands run; the service only keeps them going with the glasses plugged in. -->
         <service
             android:name=".hands.HandTrackingService"
             android:exported="false"
-            android:foregroundServiceType="camera" />
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- 0.4.4: keeps the process awake for the glasses' plug-in, with a quiet notification. -->
         <!-- PC screens: the wake relay, on a phone left at home (pcscreen.WakeRelayService), its screen and its restart
@@ -426,8 +462,7 @@
         <activity
             android:name=".pcscreen.WakeRelayActivity"
             android:exported="false"
-            android:label="@string/wake_relay_title"
-            android:theme="@android:style/Theme.Black.NoTitleBar" />
+            android:label="@string/wake_relay_title" />
         <receiver
             android:name=".pcscreen.WakeRelayBoot"
             android:exported="false">
@@ -529,6 +564,28 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Unreleased (built-in shell helper, stage 1): Pocket XR's own helper hands its binder here, as Shizuku does
+             with ShizukuProvider. Only the shell and the system hold INTERACT_ACROSS_USERS_FULL; the provider takes the
+             shell's uid only. -->
+        <provider
+            android:name=".platform.helper.ShellHelperProvider"
+            android:authorities="${applicationId}.shellhelper"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- The pairing notification's reply box (the 6-digit Wireless debugging code). -->
+        <receiver
+            android:name=".platform.helper.PairingReplyReceiver"
+            android:exported="false" />
+        <!-- Unreleased (built-in helper, stage 2): exported only so the helper (the shell user) can bring this screen back
+             once pairing ends or the helper starts, as Android does not let Pocket XR do it from the background. Only
+             callers holding INTERACT_ACROSS_USERS_FULL (the shell and the system) may open it; Pocket XR needs none. -->
+        <activity
+            android:name=".platform.helper.ShellHelperActivity"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            android:label="@string/shell_helper_title" />
 
         <!-- 1.1.11: see FOREGROUND_SERVICE_DATA_SYNC above. -->
         <service

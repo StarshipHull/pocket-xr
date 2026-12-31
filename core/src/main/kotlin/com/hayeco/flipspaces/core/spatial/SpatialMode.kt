@@ -36,6 +36,16 @@ sealed interface HeadTrackingStatus {
     }
 
     /**
+     * 1.9.8 (a Pixel 9 Pro with an XREAL One): One series glasses that list no USB network at all, so [NoNetwork]'s
+     * "Android may not have brought up" pointed the wrong way. [step] says how far asking the glasses to turn it on got
+     * ([OneNetworkSwitch]).
+     */
+    data class OneWithoutNetwork(val step: OneNetworkStep) : HeadTrackingStatus {
+        override val summary: String get() =
+            UiText.get("spatial_head_one_no_network", "The glasses' USB network is off. Head tracking comes over it, so the windows turn with your head for now.") + " " + step.text
+    }
+
+    /**
      * 1.1.10 (USB 3318:0442 on a Pixel 8a): the glasses carry their IMU over USB HID ([ImuTransport.USB_HID]), not a USB
      * network, so no network is looked for and none is blamed. 1.1.12: the Air family is read over HID ([AirImuProtocol]);
      * this is for the other HID glasses, which have no reader yet.
@@ -160,7 +170,8 @@ object SpatialModeChooser {
     fun choose(head: HeadTrackingStatus, shizuku: ShizukuStatus): ModeChoice {
         val reasons = mutableListOf<String>()
         if (shizuku != ShizukuStatus.READY) {
-            reasons += UiText.format("spatial_mode_needs_shizuku", "%1\$s: app panels need Shizuku to create their virtual displays.", shizuku.label)
+            // Unreleased (built-in helper, stage 2): names the helper while it is the backend.
+            reasons += com.hayeco.flipspaces.core.shell.ShellWording.format("spatial_mode_needs_shizuku", "%1\$s: app panels need Shizuku to create their virtual displays.", "%1\$s. App panels need it to create their virtual displays.", shizuku.label)
             return ModeChoice(SpatialMode.FLAT, reasons)
         }
         if (!head.tracking) {

@@ -8,6 +8,10 @@ import android.net.Uri
 import android.os.SystemClock
 import com.hayeco.flipspaces.Log
 import com.hayeco.flipspaces.core.spatial.Wallpaper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -24,7 +28,7 @@ object WallpaperLoader {
         class None(line: String) : Loaded(line, 0f)
 
         /**
-         * A scene of Pocket XR's own: the fragment shaders of its three passes (each complete, from #version on) and the
+         * A scene of Pocket XR's own: the fragment shaders of its passes (each complete, from #version on) and the
          * two vertex shaders. [motion] as set ([Wallpaper.Settings.motion]).
          */
         class Painted(val scene: Wallpaper.Scene, val sources: Sources, val motion: Boolean, line: String, gain: Float) : Loaded(line, gain)
@@ -40,7 +44,27 @@ object WallpaperLoader {
     @Volatile private var wanted: Wallpaper.Settings? = null
 
     /** A scene's shader sources: the same text the PC preview tool (tools/wallpaper-preview) puts together. */
-    class Sources(val liveVertex: String, val bakeVertex: String, val live: String, val bakeSky: String, val bakeRidges: String)
+    class Sources(
+        val liveVertex: String, val bakeVertex: String, val live: String, val bakeSky: String, val bakeRidges: String, val bakeLiving: String, val bakeStill: String, val still: String,
+        /**
+         * Unreleased (C. R.'s Galaxy S20: every scene but Studio took 10 to 30 seconds to appear): the scene's whole picture
+         * made beforehand (tools/wallpaper-preview/first.json), less sharp, shown until the phone has made the scene itself.
+         * Laid out as [bakeStill]'s, its bottom row first. Null if it could not be read: then nothing shows until then, as before.
+         */
+        val first: Bitmap? = null,
+    )
+
+    /**
+     * Unreleased (C. R.'s Galaxy S20: Aurora and Silk slowed the Space and nothing stopped them): the scenes found too heavy
+     * for this phone to move ([com.hayeco.flipspaces.core.spatial.WallpaperLoad]), shown as a still picture until the app
+     * is started again or Motion is switched off and on ([tryAgain]). The Wallpaper screen says so.
+     */
+    private val heldScenes = MutableStateFlow<Set<Wallpaper.Scene>>(emptySet())
+    val held: StateFlow<Set<Wallpaper.Scene>> = heldScenes.asStateFlow()
+
+    fun hold(scene: Wallpaper.Scene) = heldScenes.update { it + scene }
+
+    fun tryAgain(scene: Wallpaper.Scene) = heldScenes.update { it - scene }
 
     /** The last scene's sources, kept so the brightness or Motion can change without reading them again. */
     private var sources: Pair<Wallpaper.Scene, Sources>? = null
@@ -84,13 +108,21 @@ object WallpaperLoader {
         }
     }
 
-    /** [scene]'s three fragment shaders: common.glsl, the scene's own file, and each pass's main, after #version. */
+    /** [scene]'s fragment shaders: common.glsl, the scene's own file, and each pass's main, after #version. */
     fun sourcesOf(context: Context, scene: Wallpaper.Scene): Sources {
         fun read(name: String) = context.assets.open("wallpaper/$name").bufferedReader().use { it.readText() }
         val body = read("common.glsl") + "\n" + read("${scene.shader}.glsl") + "\n"
         fun program(main: String) = "#version 300 es\n" + body + read(main)
-        return Sources(read("live.vert"), read("bake.vert"), program("main_live.glsl"), program("main_bake_sky.glsl"), program("main_bake_ridges.glsl"))
+        return Sources(read("live.vert"), read("bake.vert"), program("main_live.glsl"), program("main_bake_sky.glsl"), program("main_bake_ridges.glsl"), program("main_bake_living.glsl"),
+            program("main_bake_still.glsl"), "#version 300 es\n" + read("common.glsl") + "\n" + read("main_still.glsl"), firstOf(context, scene))
     }
+
+    private fun firstOf(context: Context, scene: Wallpaper.Scene): Bitmap? = runCatching {
+        val up = context.assets.open("wallpaper/first/${scene.shader}.jpg").use { BitmapFactory.decodeStream(it) } ?: return null
+        // OpenGL's first row is the bottom one.
+        val flip = android.graphics.Matrix().apply { setScale(1f, -1f) }
+        Bitmap.createBitmap(up, 0, 0, up.width, up.height, flip, false).also { if (it !== up) up.recycle() }
+    }.onFailure { Log.w(TAG, "wallpaper: no first picture of ${scene.key}: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
 
     private fun pictureOf(context: Context, s: Wallpaper.Settings, gain: Float): Loaded {
         val file = pictureFile(context)

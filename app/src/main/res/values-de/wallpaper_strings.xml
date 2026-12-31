@@ -9,6 +9,9 @@
     <string name="wallpaper_aurora">Polarlicht</string>
     <string name="wallpaper_studio">Studio</string>
     <string name="wallpaper_ringed_planet">Ringplanet</string>
+    <string name="wallpaper_cloud_sea">Über den Wolken</string>
+    <string name="wallpaper_moonlit_sea">Meer im Mondlicht</string>
+    <string name="wallpaper_silk">Seide</string>
     <string name="wallpaper_picture">Dein Bild</string>
     <string name="wallpaper_brightness">Helligkeit: %1$d %%</string>
     <string name="wallpaper_picture_width">Bildbreite: %1$d°</string>
@@ -25,4 +28,6 @@
     <string name="wallpaper_darken_help">Bei Brillen, die das können, werden die Gläser dunkel, damit die Szene den Raum verdeckt. Aus: Du siehst den Raum durch sie hindurch.</string>
     <string name="wallpaper_motion">Bewegung</string>
     <string name="wallpaper_motion_help">Polarlicht, Sterne, Wolken und Staub bewegen sich langsam. Aus: Die Szene steht still.</string>
+    <string name="wallpaper_motion_held">Diese Szene ist zu aufwendig für dein Handy. Sie steht still, damit deine Fenster flüssig bleiben. Schalte Bewegung aus und wieder ein, um es erneut zu versuchen.</string>
+    <string name="space_wallpaper_making">Hintergrund wird fertiggestellt: %1$d %%</string>
 </resources>

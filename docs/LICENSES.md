@@ -10,13 +10,25 @@ licence as Pocket XR, and is included with its notices.
 - AndroidX, Jetpack Compose: Apache License 2.0.
 - MediaPipe Tasks Vision (`com.google.mediapipe:tasks-vision`): Apache License 2.0.
 - Shizuku API and provider (`dev.rikka.shizuku`): Apache License 2.0.
+- Conscrypt (`org.conscrypt:conscrypt-android`), by Google: Apache License 2.0. The TLS 1.3 provider the built-in shell
+  helper's ADB pairing needs (unreleased, stage 1).
 - LiteRT (`com.google.ai.edge.litert:litert`), by Google: Apache License 2.0. The app depends on it from Maven to run
   the hand models on the phone's NPU when they are present.
+- LiteRT GPU (`com.google.ai.edge.litert:litert-gpu`), by Google: Apache License 2.0. Only in builds that carry AI 3D's
+  depth model (docs/AI-3D.md).
+- Depth-Anything-V2-Small (https://github.com/DepthAnything/Depth-Anything-V2): Apache License 2.0 (the Small model only;
+  the larger ones are CC-BY-NC-4.0 and are not used). AI 3D's depth model, not in the repository.
 - MediaPipe hand models, by Google: Apache License 2.0. The hand landmarker (`hand_landmarker.task`) is not in the
   repository; the app downloads it from Google's model storage on first use. The versions compiled for the Galaxy Z
   Flip 7's NPU (and the LiteRT build that runs them) are not in the public repository yet; without them hand tracking
   runs MediaPipe on the GPU or CPU. The official GitHub release APK includes them (docs/RELEASE.md); the Google Play
   build does not.
+
+## MUYYUM's fork of Pocket XR (AI 3D)
+
+- AI 3D (docs/AI-3D.md) is adapted from MUYYUM's fork (https://github.com/MUYYUM/pocket-xr, branch pocket-xr-2.9.0,
+  Discussion 456): the shader in `GlKit` (`WARP`), `WindowDepth`, and `Ai3d`, `DepthRefine` and `DepthMotion` in
+  `core/spatial`. GNU General Public License v3.0, the same licence as Pocket XR.
 
 ## Moonlight (PC screens)
 
@@ -89,6 +101,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## XREAL XBX A01 and A01+ heartbeat
+
+The handshake and heartbeat that open the IMU stream of these glasses (`core/spatial/AirMcuHeartbeat.kt`: the command
+ids, their order, the SDK version text and the 100 ms interval) come from the heartbeat mode of
+wheaney/nrealAirLinuxDriver (https://gitlab.com/wheaney/nrealAirLinuxDriver, `interface_lib/src/mcu_hid.c`), the library
+wheaney/XRLinuxDriver uses: MIT License, Copyright (c) 2023-2024 thejackimonster. That file credits taowen/ar-glass-lib
+with finding it. Pocket XR for Steam Deck and for Mac do the same handshake from the same source. Keeping the
+heartbeat going, one every 100 ms, for as long as the glasses are plugged in follows the Deck app, which learned it from
+Pierre Zammit's logs of an A01+. The code in Pocket XR was written for this project and checked on an A01+; no source file was copied.
+
 ## XREAL Air 2 Ultra cameras (1.6.9)
 
 - The Ultra's camera frame layout, which camera a frame is from and the block order table in
@@ -126,3 +148,13 @@ recoloured and resized. Each drawable's header names its symbol.
   1.1.49) and its headers (`app/src/main/cpp/openxr/include/openxr`), from https://github.com/KhronosGroup/OpenXR-SDK:
   Apache License 2.0 (the headers: Apache-2.0 OR MIT), Copyright The Khronos Group Inc. Only PC VR on an Android XR
   device opens it. The licence text ships inside the app as `assets/licenses/OpenXR-Loader.txt`.
+
+## Built-in shell helper (unreleased, stage 1)
+
+- libadb-android (https://github.com/MuntashirAkon/libadb-android, `com.github.MuntashirAkon:libadb-android` 3.1.1,
+  from JitPack), by Muntashir Al-Islam: dual licensed GPL-3.0-or-later or Apache-2.0; Pocket XR uses it under
+  GPL-3.0-or-later, its own licence. It pairs with and connects to the phone's own Wireless debugging. It brings in
+  `com.github.MuntashirAkon.spake2-java:spake2-android` (JitPack) and Bouncy Castle (`org.bouncycastle:bcprov-jdk15to18`,
+  MIT-style Bouncy Castle licence).
+- Shizuku (https://github.com/RikkaApps/Shizuku, Apache-2.0) was read as a reference for how its server hands its
+  binder to apps through a content provider and how it pairs through a notification. No Shizuku code is copied.

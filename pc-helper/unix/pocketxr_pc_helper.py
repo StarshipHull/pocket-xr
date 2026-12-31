@@ -30,9 +30,12 @@ Run: python3 pocketxr_pc_helper.py   (the setup starts it at sign-in: systemd us
 """
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import platform
+import re
 import secrets
 import shutil
 import socket
@@ -51,6 +54,11 @@ LOGIN = os.path.join(CONFIG_DIR, "sunshine-login.json")
 LOG = os.path.join(CONFIG_DIR, "pc-helper.log")
 SCREENS = os.path.join(CONFIG_DIR, "screens.json")  # {"app", "ports": [47989, ...], "virtual"}: by the setup
 BASE_PORT = 47989
+MAX_LINE = 65536  # bytes in one request line; a longer one is refused, not read on and on
+MAX_CLIENTS, MAX_PER_ADDRESS = 16, 4  # connections at once
+_clients = {}
+_clients_lock = threading.Lock()
+_asking = threading.Lock()  # one "Allow it?" dialog at a time
 NAME = socket.gethostname().split(".")[0]
 _lock = threading.Lock()
 
@@ -72,8 +80,62 @@ def load_tokens():
         return []
 
 
+def _same(a, b):
+    return isinstance(a, str) and isinstance(b, str) and hmac.compare_digest(a.encode(), b.encode())
+
+
+def phone_name(raw):
+    """The phone's name as a dialog shows it: plain letters, digits and a little punctuation, at most 48."""
+    name = " ".join(re.sub(r"[^\w .'()-]+", "", str(raw or "")).split())[:48].strip()
+    return name or "A phone"
+
+
 def known(token):
-    return bool(token) and any(p.get("token") == token for p in load_tokens())
+    return bool(token) and any(_same(p.get("token"), token) for p in load_tokens())
+
+
+# Protocol v2 (Dec 2026, pc-helper/PROTOCOL-V2.md): the phone's token never crosses the network after pairing. The phone
+# says {"op":"hello","v":2}, gets a nonce, and sends {"v":2,"id":sha256(token),"body":<request JSON string>,
+# "auth":HMAC-SHA256(token, nonce + "\n" + body)} on the same connection.
+def token_id(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def sign(token, nonce, body):
+    return hmac.new(token.encode(), (nonce + "\n" + body).encode(), hashlib.sha256).hexdigest()
+
+
+def token_by_id(token_id_hex):
+    if not token_id_hex:
+        return None
+    for p in load_tokens():
+        t = p.get("token")
+        if t and hmac.compare_digest(token_id(t), str(token_id_hex).lower()):
+            return t
+    return None
+
+
+def uses_v2(token):
+    return bool(token) and any(_same(p.get("token"), token) and p.get("v2") for p in load_tokens())
+
+
+def mark_v2(token):
+    with _lock:
+        phones = load_tokens()
+        for p in phones:
+            if _same(p.get("token"), token) and not p.get("v2"):
+                p["v2"] = True
+                with open(TOKENS, "w", encoding="utf-8") as f:
+                    json.dump({"phones": phones}, f)
+                os.chmod(TOKENS, 0o600)
+                return
+
+
+def self_check():
+    t = "0123456789abcdef0123456789abcdef"
+    return (token_id(t) == "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9" and
+            sign(t, "00112233445566778899aabbccddeeff", '{"op":"status"}') ==
+            "7b5aa916a838a81cbd3415c3357c4dc0a3b964540b6dce70c7ab6ab975b092f8")
 
 
 def add_phone(phone):
@@ -96,7 +158,7 @@ def ask(question):
             r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=70)
             return "Allow" in r.stdout
         if shutil.which("zenity"):
-            return subprocess.run(["zenity", "--question", "--title=Pocket XR", "--text=" + question, "--timeout=60"], timeout=70).returncode == 0
+            return subprocess.run(["zenity", "--question", "--no-markup", "--title=Pocket XR", "--text=" + question, "--timeout=60"], timeout=70).returncode == 0
         if shutil.which("kdialog"):
             return subprocess.run(["kdialog", "--title", "Pocket XR", "--yesno", question], timeout=70).returncode == 0
     except (OSError, subprocess.SubprocessError) as e:
@@ -659,19 +721,29 @@ def pc_vr(op, phone_alvr_name):
 
 
 def answer(request, phone_address=None):
+    if not isinstance(request, dict):
+        return {"ok": False, "why": "unknown request"}
     op = request.get("op")
     if op == "pair":
-        phone = request.get("phone") or "A phone"
+        phone = phone_name(request.get("phone"))
         what = "PC screens" if platform.system() == "Darwin" else "PC screens and PC VR"
-        if not ask("%s wants to use this computer with Pocket XR (%s).\n\nAllow it?" % (phone, what)):
-            return {"ok": False, "why": "not allowed on the PC"}
+        # One dialog at a time: another ask while one is open is refused, not queued.
+        if not _asking.acquire(blocking=False):
+            return {"ok": False, "why": "the PC is already asking"}
+        try:
+            if not ask("%s wants to use this computer with Pocket XR (%s).\n\nAllow it?" % (phone, what)):
+                return {"ok": False, "why": "not allowed on the PC"}
+        finally:
+            _asking.release()
         log("paired " + phone)
         return {"ok": True, "token": add_phone(phone), "pc": NAME}
     if not known(request.get("token")):
         return {"ok": False, "why": "not paired"}
     if op == "apollo-pin":
         port = int(request.get("port") or BASE_PORT)
-        name = request.get("name") or "Pocket XR"
+        name = phone_name(request.get("name") or "Pocket XR")
+        if not re.fullmatch(r"[0-9]{4}", str(request.get("pin") or "")):
+            return {"ok": False, "why": "not a PIN"}
         result = sunshine_pin(request.get("pin"), name, port, phone_address)
         if result.get("ok") and len(screens()) > 1:
             threading.Thread(target=share_pairing, args=(port, name), daemon=True).start()
@@ -708,18 +780,87 @@ def serve_tcp():
     srv.listen(8)
     while True:
         conn, peer = srv.accept()
-        threading.Thread(target=client, args=(conn, peer[0]), daemon=True).start()
+        if not take_place(peer[0]):
+            conn.close()
+            continue
+        threading.Thread(target=client_then_give_back, args=(conn, peer[0]), daemon=True).start()
+
+
+def take_place(address):
+    """A place for one more connection from [address], or False when there are too many."""
+    with _clients_lock:
+        if sum(_clients.values()) >= MAX_CLIENTS or _clients.get(address, 0) >= MAX_PER_ADDRESS:
+            return False
+        _clients[address] = _clients.get(address, 0) + 1
+        return True
+
+
+def give_back(address):
+    with _clients_lock:
+        left = _clients.get(address, 0) - 1
+        if left > 0:
+            _clients[address] = left
+        else:
+            _clients.pop(address, None)
+
+
+def client_then_give_back(conn, address):
+    try:
+        client(conn, address)
+    finally:
+        give_back(address)
+
+
+def read_line(reader):
+    """One request line, at most MAX_LINE bytes; ValueError for a longer one."""
+    raw = reader.readline(MAX_LINE + 1)
+    if len(raw) > MAX_LINE:
+        raise ValueError("request too long")
+    return raw.decode("utf-8", "replace")
 
 
 def client(conn, phone_address):
     with conn:
         try:
-            conn.settimeout(130)
-            line = conn.makefile("r", encoding="utf-8").readline()
-            reply = answer(json.loads(line or "{}"), phone_address)
+            conn.settimeout(15)  # the first line comes at once
+            reader = conn.makefile("rb")
+            request = json.loads(read_line(reader) or "{}")
+            conn.settimeout(130)  # a pairing dialog, or a PIN wait, takes longer
+            if not isinstance(request, dict):
+                reply = {"ok": False, "why": "unknown request"}
+            elif request.get("op") == "hello":
+                reply = signed(conn, reader, phone_address)
+            elif uses_v2(request.get("token")):
+                # A phone that has signed before never sends its bare token, so this is someone else's copy.
+                log("tcp: a bare token from a phone that uses v2: refused")
+                reply = {"ok": False, "why": "update Pocket XR"}
+            else:
+                reply = answer(request, phone_address)
             conn.sendall((json.dumps(reply) + "\n").encode())
         except Exception as e:
             log("tcp: %s" % e)
+
+
+def signed(conn, reader, phone_address):
+    """Protocol v2: a nonce out, then one signed request in."""
+    not_paired = {"ok": False, "why": "not paired"}
+    nonce = secrets.token_hex(16)
+    conn.sendall((json.dumps({"ok": True, "v": 2, "nonce": nonce}) + "\n").encode())
+    env = json.loads(read_line(reader) or "{}")
+    if not isinstance(env, dict):
+        return not_paired
+    body, auth = env.get("body"), env.get("auth")
+    token = token_by_id(env.get("id"))
+    if not token or not isinstance(body, str) or not isinstance(auth, str) or \
+            not hmac.compare_digest(sign(token, nonce, body), auth.lower()):
+        log("tcp: a v2 request that does not check out: refused")
+        return not_paired
+    request = json.loads(body)
+    if not isinstance(request, dict):
+        return not_paired
+    mark_v2(token)
+    request["token"] = token
+    return answer(request, phone_address)
 
 
 def serve_udp():

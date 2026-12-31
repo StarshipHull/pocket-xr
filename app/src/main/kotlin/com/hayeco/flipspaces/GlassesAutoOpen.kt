@@ -6,6 +6,7 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import com.hayeco.flipspaces.Log
+import com.hayeco.flipspaces.R
 import com.hayeco.flipspaces.core.ContentMode
 import com.hayeco.flipspaces.core.DisplayCandidate
 import com.hayeco.flipspaces.core.DisplaySelector
@@ -19,6 +20,7 @@ import com.hayeco.flipspaces.core.spatial.PlugIn
 import com.hayeco.flipspaces.core.spatial.PlugInBranch
 import com.hayeco.flipspaces.core.spatial.MirrorOnlyNotice
 import com.hayeco.flipspaces.core.spatial.PlugInCheck
+import com.hayeco.flipspaces.core.spatial.PresentedSpace
 import com.hayeco.flipspaces.core.spatial.PlugInFacts
 import com.hayeco.flipspaces.core.spatial.ServiceReturn
 import com.hayeco.flipspaces.core.spatial.ShellOutcome
@@ -112,6 +114,7 @@ object GlassesAutoOpen {
             // 0.5.14: the panel service is bound as soon as a display appears, so
             // the Space's start with launch bounds and its task hold do not wait 2 to 3 s for it.
             connectPanelServiceEarly("display $displayId added")
+            com.hayeco.flipspaces.platform.helper.HelperAutoStart.wanted("display $displayId added")
             schedule()
         }
 
@@ -137,22 +140,37 @@ object GlassesAutoOpen {
         return own
     }
 
-    private val binderDead = Shizuku.OnBinderDeadListener {
-        main.post {
-            val glasses = glassesId()
-            spaceUpWhenShizukuLost = glasses != null && SpaceActivity.runningOn(glasses) != null
-            Log.i(TAG, "Shizuku stopped; " + if (spaceUpWhenShizukuLost) "the Space stays up on display $glasses with placeholders" else "no Space up on the glasses")
+    /**
+     * Unreleased (built-in helper, stage 2): the shell backend in use (Shizuku or Pocket XR's own helper) went away or
+     * came back. Before, only Shizuku's own events were heard, so a helper that stopped went unnoticed here.
+     */
+    private val shellListener = object : com.hayeco.flipspaces.platform.ShellAccess.Listener {
+        override fun lost(backend: com.hayeco.flipspaces.core.shell.ShellBackend) {
+            main.post {
+                if (backend != com.hayeco.flipspaces.platform.ShellAccess.backend()) return@post
+                val glasses = glassesId()
+                spaceUpWhenShizukuLost = glasses != null && SpaceActivity.runningOn(glasses) != null
+                Log.i(TAG, "${shellName(backend)} stopped; " + if (spaceUpWhenShizukuLost) "the Space stays up on display $glasses with placeholders" else "no Space up on the glasses")
+                refreshBanner("${shellName(backend)} stopped")
+                if (backend == com.hayeco.flipspaces.core.shell.ShellBackend.BUILT_IN) com.hayeco.flipspaces.platform.helper.HelperAutoStart.lost()
+            }
+        }
+
+        override fun available(backend: com.hayeco.flipspaces.core.shell.ShellBackend) {
+            main.post {
+                if (backend != com.hayeco.flipspaces.platform.ShellAccess.backend()) return@post
+                Log.i(TAG, "${shellName(backend)} is back; checking the glasses again")
+                if (backend == com.hayeco.flipspaces.core.shell.ShellBackend.BUILT_IN) com.hayeco.flipspaces.platform.helper.HelperAutoStart.back()
+                appContext?.let { com.hayeco.flipspaces.spatial.PlainDisplaySession.restoreLeftOver(it) }
+                serviceBack("${shellName(backend)} is back")
+                refreshBanner("${shellName(backend)} is back")
+                schedule()
+            }
         }
     }
 
-    private val binderReceived = Shizuku.OnBinderReceivedListener {
-        main.post {
-            Log.i(TAG, "Shizuku is back; checking the glasses again")
-            appContext?.let { com.hayeco.flipspaces.spatial.PlainDisplaySession.restoreLeftOver(it) }
-            serviceBack("Shizuku is back")
-            schedule()
-        }
-    }
+    private fun shellName(backend: com.hayeco.flipspaces.core.shell.ShellBackend) =
+        if (backend == com.hayeco.flipspaces.core.shell.ShellBackend.BUILT_IN) "Pocket XR's helper" else "Shizuku"
 
     /** On Android XR: no watching at all ([start]). */
     private var androidXr = false
@@ -170,11 +188,9 @@ object GlassesAutoOpen {
         appContext = app
         monitor = DisplayMonitor(app)
         app.getSystemService(DisplayManager::class.java).registerDisplayListener(listener, main)
-        runCatching {
-            Shizuku.addBinderReceivedListener(binderReceived)
-            Shizuku.addBinderDeadListener(binderDead)
-            Shizuku.addRequestPermissionResultListener(permissionResult)
-        }
+        com.hayeco.flipspaces.platform.ShellAccess.addListener(shellListener)
+        com.hayeco.flipspaces.platform.helper.HelperAutoStart.start(app)
+        runCatching { Shizuku.addRequestPermissionResultListener(permissionResult) }
         PanelHost.onReady += { serviceBack("the panel service is Ready") }
         // 0.5.17 cover screen: the fold watcher, which puts the trackpad on the screen in use.
         CoverTrackpad.start(app)
@@ -188,6 +204,7 @@ object GlassesAutoOpen {
         // 1.1.0: finds an add-on installed since the process started.
         com.hayeco.flipspaces.platform.AddonLink.connect(activity)
         start(activity)
+        com.hayeco.flipspaces.platform.helper.HelperAutoStart.wanted("${activity.javaClass.simpleName} opened")
         schedule()
     }
 
@@ -258,6 +275,16 @@ object GlassesAutoOpen {
     /** 0.5.17 cover screen: the glasses' display, so the fold watcher never takes it for a phone screen. */
     fun glassesDisplayId(): Int? = glassesId()
 
+    /**
+     * Unreleased (Presentation mode): whether the hosting assessment calls display [displayId] mirror only. Read from a
+     * snapshot of its own when the watcher has not started yet.
+     */
+    fun mirrorOnly(context: Context, displayId: Int): Boolean {
+        val displays = monitor?.snapshot() ?: com.hayeco.flipspaces.platform.DisplayMonitor(context).snapshot()
+        val display = displays.firstOrNull { it.id == displayId } ?: return false
+        return SpacesLauncher.assess(context, display).mode == ContentMode.MIRROR
+    }
+
     private fun glassesId(): Int? {
         val displays = monitor?.snapshot() ?: return null
         return (DisplaySelector.state(displays, SpacesState.choices.value.preferredDisplayId) as? GlassesState.Connected)?.display?.id
@@ -300,10 +327,12 @@ object GlassesAutoOpen {
             glassesDisplayId = display?.id,
             spaceOnGlasses = display != null && SpaceActivity.runningOn(display.id) != null,
             // A Space opened on the glasses that is now elsewhere (Android moves it to the phone on unplug).
-            spaceOffGlasses = alive != null && alive.openedOffPhone && (display == null || alive.display?.displayId != display.id),
+            spaceOffGlasses = alive != null && alive.openedOffPhone && (display == null || alive.drawnOn != display.id),
             opener = opener,
             // Only asked with glasses there: the assessment needs their display.
-            mirrorOnly = display != null && SpacesLauncher.assess(context, display).mode == ContentMode.MIRROR,
+            // Unreleased: a mirrored display that takes a Presentation still gets the Space, drawn from the phone.
+            mirrorOnly = display != null && SpacesLauncher.assess(context, display).mode == ContentMode.MIRROR &&
+                !(surface == GlassesSurface.SPACE && AppLauncher.presentsSpace(context, display.id, refused = false)),
             surface = surface,
             alreadyOpened = display != null && PlugIn.key(display.id, surface) in opened,
         )
@@ -324,7 +353,7 @@ object GlassesAutoOpen {
             slippedFrom = null
             spaceClosedForUnplugMs = null
         }
-        log(PlugInCheck.line(branch, facts) + " (Shizuku ${shizuku.name}, opener ${opener.name})")
+        log(PlugInCheck.line(branch, facts) + " (${shellName(com.hayeco.flipspaces.platform.ShellAccess.backend())} ${shizuku.name}, opener ${opener.name})")
         when (branch) {
             PlugInBranch.NO_GLASSES -> {
                 reset()
@@ -335,7 +364,10 @@ object GlassesAutoOpen {
                 PlainDisplaySession.unplugged(context)
                 alive?.closeForUnplug("the glasses display is gone")
             }
-            PlugInBranch.SPACE_KEPT, PlugInBranch.MAIN_SCREEN, PlugInBranch.MIRROR_ONLY, PlugInBranch.ALREADY_OPENED -> Unit
+            // Unreleased (Mike's Flip 7 and Aura, 13 Dec 2026): a Space kept here that was opened on the phone takes the
+            // glasses' display, so it asks them for 3D again ([SpaceActivity.onGlassesDisplay]).
+            PlugInBranch.SPACE_KEPT -> SpaceActivity.runningOn(display!!.id)?.onGlassesDisplay(display.id, "the plug-in check kept it")
+            PlugInBranch.MAIN_SCREEN, PlugInBranch.MIRROR_ONLY, PlugInBranch.ALREADY_OPENED -> Unit
             PlugInBranch.NOT_OPENED -> ModeLog.decided("plug-in, display ${display!!.id}", choice, "not opened: no Pocket XR screen in front, the pointer service is off and Shizuku is not ready")
             PlugInBranch.OPEN_FROM_FRONT_SCREEN, PlugInBranch.OPEN_FROM_POINTER_SERVICE, PlugInBranch.OPEN_WITH_SHELL -> {
                 claim(PlugIn.key(display!!.id, surface))
@@ -394,6 +426,29 @@ object GlassesAutoOpen {
      * reopens the panels; if the Space went away while Shizuku was down and the glasses are
      * still plugged in, it opens again, with its saved panels.
      */
+    /**
+     * Unreleased (Mike, 13 Dec 2026): the flat banner was set when the glasses opened and stayed after the helper
+     * started. It is worked out again here ([com.hayeco.flipspaces.core.spatial.ShellBannerRefresh]), and the flat
+     * home gives way to the Space when nothing else stops it.
+     */
+    private fun refreshBanner(why: String) {
+        val context = appContext ?: return
+        val shell = ShizukuBridge.status(context)
+        val choice = SpatialModeChooser.choose(HeadTracker.status.value, shell)
+        val glasses = glassesId()
+        val step = com.hayeco.flipspaces.core.spatial.ShellBannerRefresh.decide(
+            SpacesState.banner.value, SpaceRouter.bannerFor(choice, shell), SpaceRouter.surfaceFor(choice),
+            glassesPlugged = glasses != null, spaceUp = glasses != null && SpaceActivity.runningOn(glasses) != null,
+        ) ?: return
+        SpacesState.setBanner(step.banner)
+        Log.i(TAG, "$why: the flat banner is now " + (step.banner?.title?.let { "\"$it\"" } ?: "gone") +
+            if (step.reopenSpace) "; opening the Space on display $glasses in place of the flat home" else "")
+        if (step.reopenSpace) {
+            opened.removeAll { it.startsWith("$glasses/") }
+            slippedFrom = glasses
+        }
+    }
+
     private fun serviceBack(why: String) {
         val context = appContext ?: return
         // Only after Shizuku took the Space's service down: a first connection restores nothing.
@@ -479,8 +534,38 @@ object GlassesAutoOpen {
         shellRefusedOn = displayId
         val dex = com.hayeco.flipspaces.platform.WindowingProbe.dexInstalled(context)
         Log.i(TAG, "display $displayId only mirrors: Android refused the app and the shell there (DeX installed: $dex); the next Open the Space says so instead of trying")
-        if (first) android.widget.Toast.makeText(context.applicationContext, MirrorOnlyNotice.message(dex), android.widget.Toast.LENGTH_LONG).show()
+        if (first) mirrorOnlyNotice(context.applicationContext, MirrorOnlyNotice.message(dex))
     }
+
+    /**
+     * Unreleased (a tester on 1.6.92, 15 Dec 2026: "There is a Toast error at the bottom but I can only read the first
+     * part"): Android 12 and later cut a toast to two lines, and this message has three sentences. It is a notification
+     * now, which shows the whole text; the toast stays only for a phone where the notification can't show.
+     */
+    private fun mirrorOnlyNotice(app: Context, text: String) {
+        val shown = runCatching {
+            val manager = app.getSystemService(android.app.NotificationManager::class.java) ?: return@runCatching false
+            if (!manager.areNotificationsEnabled()) return@runCatching false
+            manager.createNotificationChannel(
+                android.app.NotificationChannel(NOTICE_CHANNEL, app.getString(R.string.sys_notif_channel_setup), android.app.NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            val n = android.app.Notification.Builder(app, NOTICE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(app.getString(R.string.mirror_only_title))
+                .setContentText(text)
+                .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .build()
+            manager.notify(MIRROR_ONLY_ID, n)
+            true
+        }.onFailure { Log.w(TAG, "mirror-only notification not shown: ${it.javaClass.simpleName}: ${it.message}") }.getOrDefault(false)
+        Log.i(TAG, "mirror-only notice: ${if (shown) "a notification with the whole text" else "a toast (notifications are off)"}")
+        if (!shown) android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** The Setup channel the access prompts use too ([com.hayeco.flipspaces.platform.AccessKeeper]). */
+    private const val NOTICE_CHANNEL = "accessibility_prompt"
+    private const val MIRROR_ONLY_ID = 63
 
     /** From the bound pointer service, which Android lets start activities from the background. */
     private fun openFrom(service: Context, display: DisplayCandidate, surface: GlassesSurface, choice: ModeChoice) {
@@ -505,6 +590,16 @@ object GlassesAutoOpen {
         val space = "${context.packageName}/${SpaceActivity::class.java.name}"
         val entry = "${context.packageName}/${GlassesEntryActivity::class.java.name}"
         val where = "plug-in in the background, display ${display.id}"
+        // Unreleased (Presentation mode): the shell starts the Space on the phone's screen, drawing on the glasses.
+        if (surface == GlassesSurface.SPACE && SpaceActivity.runningOn(display.id) == null && AppLauncher.presentsSpace(context, display.id, refused = false)) {
+            Thread {
+                val r = ShizukuBridge.shell(PresentedSpace.shellCommand(display.id, space, SpaceActivity.EXTRA_PRESENT_ON, PresentedSpace.phoneScreen(CoverTrackpad.reading().inUseDisplayId)))
+                val outcome = if (PlugInCheck.shellStarted(r.exitCode, r.output)) PresentedSpace.line(display.id, "started by the shell")
+                else "Presentation mode: the shell could not start the Space on the phone (am: ${r.exitCode}, ${r.output.trim().ifEmpty { "no output" }})"
+                main.post { ModeLog.decided(where, choice, outcome) }
+            }.start()
+            return
+        }
         // 0.5.2: never a second start of a Space already up there (it put the held task back in the DeX Desk).
         val running = if (surface == GlassesSurface.SPACE) SpaceActivity.runningOn(display.id) else null
         if (running != null) {

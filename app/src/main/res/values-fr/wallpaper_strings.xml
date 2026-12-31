@@ -9,6 +9,9 @@
     <string name="wallpaper_aurora">Aurore boréale</string>
     <string name="wallpaper_studio">Studio</string>
     <string name="wallpaper_ringed_planet">Planète à anneaux</string>
+    <string name="wallpaper_cloud_sea">Au-dessus des nuages</string>
+    <string name="wallpaper_moonlit_sea">Mer au clair de lune</string>
+    <string name="wallpaper_silk">Soie</string>
     <string name="wallpaper_picture">Votre image</string>
     <string name="wallpaper_brightness">Luminosité : %1$d %%</string>
     <string name="wallpaper_picture_width">Largeur de l\'image : %1$d°</string>
@@ -25,4 +28,6 @@
     <string name="wallpaper_darken_help">Sur les lunettes qui le permettent, les verres s’assombrissent pour que la scène cache la pièce. Désactivé, vous voyez la pièce à travers.</string>
     <string name="wallpaper_motion">Mouvement</string>
     <string name="wallpaper_motion_help">L’aurore, les étoiles, les nuages et la poussière bougent lentement. Désactivé, la scène reste immobile.</string>
+    <string name="wallpaper_motion_held">Cette scène est trop lourde pour votre téléphone. Elle reste immobile pour que vos fenêtres restent fluides. Désactivez puis réactivez le mouvement pour réessayer.</string>
+    <string name="space_wallpaper_making">Finalisation du fond : %1$d %%</string>
 </resources>

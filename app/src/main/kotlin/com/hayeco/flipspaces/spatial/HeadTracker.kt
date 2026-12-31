@@ -36,6 +36,7 @@ import com.hayeco.flipspaces.core.spatial.HeadTrackingStatus
 import com.hayeco.flipspaces.core.spatial.ImuReportType
 import com.hayeco.flipspaces.core.spatial.OneImuFramer
 import com.hayeco.flipspaces.core.spatial.OneImuProtocol
+import com.hayeco.flipspaces.core.spatial.OneNetworkStep
 import com.hayeco.flipspaces.core.spatial.Quat
 import com.hayeco.flipspaces.core.spatial.RateMeter
 import com.hayeco.flipspaces.core.spatial.Vec3
@@ -117,6 +118,9 @@ object HeadTracker {
 
     /** 1.1.10: how often the USB list is read again while HID glasses are plugged in. */
     private const val HID_RECHECK_MS = 10_000L
+
+    /** How often One series glasses with no USB network are looked at while Android's USB access is not given yet. */
+    private const val USB_ACCESS_RECHECK_MS = 1_000L
 
     private val _status = MutableStateFlow<HeadTrackingStatus>(HeadTrackingStatus.Off)
     val status: StateFlow<HeadTrackingStatus> = _status.asStateFlow()
@@ -226,6 +230,18 @@ object HeadTracker {
 
     /** 1.1.14: the running tracker thread's generation (null when stopped), for the tests. */
     internal val liveGeneration: Long? get() = generation.current
+
+    /**
+     * This tracker thread was stopped. Unreleased (Mike, 30 December 2026: "the floating window in space is violently
+     * shaking"): the interrupt alone was lost when it landed in a wait of the connect ([openRoute]'s sleep clears it as it
+     * throws, and that was taken for a failed connect), so the old thread went on, joined the glasses' other network at the
+     * next plug-in, and two readers 20 degrees apart both wrote the pose. The generation can't be lost.
+     */
+    private fun ended(): Boolean {
+        if (Thread.currentThread().isInterrupted) return true
+        val gen = threadGeneration.get() ?: return false
+        return !generation.isLive(gen)
+    }
 
     /** A status from the tracker's thread: dropped if that thread's generation was stopped. */
     private fun report(st: HeadTrackingStatus) {
@@ -401,6 +417,13 @@ object HeadTracker {
         users = 0
         graceHandler.removeCallbacks(stopAfterGrace)
         stop()
+        // Unreleased: the XBX A01's heartbeat outlives head tracking ([McuHeartbeat]), but not Pocket XR. On its own thread:
+        // it can wait for a handshake in hand, too long for the main one.
+        // XBX glasses left in 3D go back to 2D first, while the link is still there.
+        Thread({
+            XbxStereo.leave("Exit Pocket XR")
+            McuHeartbeat.stop()
+        }, "PocketXR-MCU-stop").start()
     }
 
     @Synchronized
@@ -412,6 +435,7 @@ object HeadTracker {
         networkCallback?.let { cb -> runCatching { appContext?.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         networkCallback = null
         thread = null
+        _usbAsksSpent.value = false
         pose = null
         synchronized(predictor) { predictor.reset() }
         lastSampleHostNs = 0L
@@ -592,6 +616,13 @@ object HeadTracker {
         Log.i(TAG, "taps on the glasses ${if (on) "on: two recentre, three open or close the launcher" else "off"}")
     }
 
+    /**
+     * 1.6.91 (Crr66, Luma XR on 1.6.87: "this glass is not sending taps ... previously tapping worked quite good"): first
+     * generation VITURE glasses read by this app's reader because the experimental switch is on, with the Glasses Bridge
+     * installed. The bridge reads taps; the notice says how to get them back.
+     */
+    @Volatile private var ownGen1WithBridge = false
+
     /** 1.6.73: the stream whose missing accelerometer was last said, so it is said once a stream. */
     @Volatile private var saidNoTapsFor: ImuReportSource? = null
 
@@ -607,7 +638,7 @@ object HeadTracker {
         if (source.measuresAccel || saidNoTapsFor === source) return
         saidNoTapsFor = source
         Log.i(TAG, "taps on the glasses: $label sends a head pose without its accelerometer, so taps cannot be read; a quick left and right head shake still recenters")
-        GlassesNotice.post(FlipSpacesApp.text(R.string.head_taps_need_bridge), 10_000L)
+        GlassesNotice.post(FlipSpacesApp.text(if (ownGen1WithBridge) R.string.head_taps_bridge_switch_off else R.string.head_taps_need_bridge), 10_000L)
     }
 
     private fun tapped(n: Int) {
@@ -624,6 +655,8 @@ object HeadTracker {
             recentreRequested.set(true)
             // 1.4.0: the head's position starts again from here too (6DoF sources only).
             HeadPositionFeed.recentre()
+            // Unreleased: a Luma Ultra through the bridge recenters its own 6DoF tracking too.
+            (vitureLink as? GlassesBridgeLink)?.recentreSource()
             synchronized(restLock) { restLock.free() }
             synchronized(drawSmoothing) { drawSmoothing.free() }
         }
@@ -775,7 +808,7 @@ object HeadTracker {
         // left alone until the network changes.
         val noRoute = mutableSetOf<String>()
         var lastPrint: String? = null
-        while (!Thread.currentThread().isInterrupted) {
+        while (!ended()) {
             takeKick()?.let { why ->
                 Log.i(TAG, "head tracking: trying again now ($why)")
                 backoff.reset()
@@ -804,12 +837,14 @@ object HeadTracker {
             }
             val viture = VitureImuLink.find(context)
             // 1.6.42: with the Pocket XR Glasses Bridge installed, VITURE glasses are read through it (VITURE's own SDK, in
-            // a separate app: GlassesBridgeLink), whatever the experimental reader's switch says; the Luma Ultra not yet.
+            // a separate app: GlassesBridgeLink), whatever the experimental reader's switch says. Unreleased: the Luma Ultra
+            // too, in 6DoF.
             val bridgeTakes = viture != null && GlassesBridgeLink.takes(context, viture.productId)
             // 1.6.78 (Vladyslav's VITURE Pro): with the experimental switch on, first generation glasses are tracked by this
             // app's own reader even with the bridge installed; through it their raw gyro drifted ([VitureGen1Protocol.ownReaderTracks]).
             val vitureSwitch = SpaceStore(context).vitureHeadTracking
             val ownGen1 = com.hayeco.flipspaces.core.spatial.VitureGen1Protocol.ownReaderTracks(viture?.productId, bridgeTakes, vitureSwitch)
+            ownGen1WithBridge = ownGen1
             if (viture != null && bridgeTakes && !ownGen1) {
                 if (!streamBridge(viture, context, fusion, backoff)) return
                 continue
@@ -843,6 +878,19 @@ object HeadTracker {
                 report(st)
                 _answer.value = null
                 if (!waitFor(HID_RECHECK_MS, GlassesNetwork.scan(context).fingerprint, context)) return
+                continue
+            }
+            // 1.9.8 (a Pixel 9 Pro with an XREAL One): One series glasses that list no NCM or ECM at all. The status says
+            // so instead of blaming Android, and the glasses are asked to turn their network on ([OneNetworkLink]).
+            val oneNoNet = OneNetworkLink.check(context) { ended() }
+            if (ended()) return
+            if (oneNoNet != null) {
+                if (_status.value != oneNoNet) Log.i(TAG, "head tracking: ${oneNoNet.summary}")
+                report(oneNoNet)
+                _answer.value = null
+                // While USB access is waited for, look often: the tester's first try came 20 s after the screen opened.
+                val recheck = if (oneNoNet.step == OneNetworkStep.NEEDS_ACCESS) USB_ACCESS_RECHECK_MS else HID_RECHECK_MS
+                if (!waitFor(recheck, GlassesNetwork.scan(context).fingerprint, context)) return
                 continue
             }
             if (backoff.failures == 0) report(HeadTrackingStatus.Searching)
@@ -896,7 +944,7 @@ object HeadTracker {
                 val link = try {
                     openRoute(route, context)
                 } catch (e: Exception) {
-                    if (Thread.currentThread().isInterrupted) return
+                    if (ended()) return
                     val error = "${e.javaClass.simpleName}: ${e.message}"
                     if (route.kind == HeadRouteKind.DIRECT && HeadRoutePlan.bindRefused(error)) refusedDirect += route.iface
                     if (GlassesReach.noRoute(error)) noRoute += route.iface
@@ -909,6 +957,11 @@ object HeadTracker {
                     Log.i(TAG, "connect over ${route.label} failed: $error" + (explained?.let { " ($it)" } ?: ""))
                     report(HeadTrackingStatus.ConnectFailed(route.label, error + (explained?.let { ". $it" } ?: "")))
                     continue
+                }
+                if (ended()) {
+                    runCatching { link.close() }
+                    Log.i(TAG, "head tracking: this reader was stopped while it connected; it ends here")
+                    return
                 }
                 tried += "${route.label}: connected"
                 _attempts.value = tried.toList()
@@ -924,15 +977,22 @@ object HeadTracker {
                 // head pointed, a snap on every drop).
                 val opened = SystemClock.elapsedRealtime()
                 // 1.6.84: with the magnetometer's yaw hold on, its own port is read alongside ([MagSideStream]).
-                val magSide = if (settings.magYaw && route.kind == HeadRouteKind.DIRECT) MagSideStream(route, context).also { it.start() } else null
+                // Unreleased (Mike's Aura on a Flip 7, 13 December 2026): on every route, not only the app's own socket.
+                // Where Android refuses that socket (EPERM on the Flip 7) the head stream comes through the shell
+                // helper, and the yaw hold read nothing there: every line said "no magnetometer readings". A shell
+                // route starts a helper of its own for this port, so the head stream's helper is not touched.
+                val magSide = if (settings.magYaw) MagSideStream(route, context).also { it.start() } else null
                 val streamed = stream(link, route.label, fusion)
                 magSide?.stopNow()
                 runCatching { link.close() }
-                openLink = null
-                sourceLine = null
-                _route.value = null
+                // A stopped reader leaves these to the one that took over.
+                if (openLink === link) {
+                    openLink = null
+                    sourceLine = null
+                    _route.value = null
+                }
                 Log.i(TAG, "head tracking stream over ${route.label} ended after ${(SystemClock.elapsedRealtime() - opened) / 1000.0} s: ${_status.value.summary}; the last pose holds for up to ${HeadHold.HOLD_MS / 1000} s while it reconnects")
-                if (Thread.currentThread().isInterrupted) return
+                if (ended()) return
                 // A stream that worked starts the backoff over; one that never sent a report does not.
                 if (streamed) backoff.reset()
                 why = FlipSpacesApp.text(if (streamed) R.string.head_stream_stopped else R.string.head_no_reports)
@@ -957,8 +1017,32 @@ object HeadTracker {
         }
     }
 
-    /** 1.1.12: the Air glasses USB access was asked for (their device name), so Android's prompt shows once a plug-in. */
-    private var askedUsbFor: String? = null
+    /**
+     * 1.1.12: the Air glasses USB access was asked for (their device name), so Android's prompt shows once a plug-in.
+     * Unreleased (XBX A01+ on a Beam Pro): forgotten when XREAL glasses leave USB. Android gives a replugged pair the same
+     * device name (/dev/bus/usb/002/002 both times), so 1.6.97 never asked again after a plug-in, although its status said
+     * to replug to see the prompt again; on a Beam Pro the system holds the glasses, so no plug-in prompt comes either.
+     * Unreleased (the same pair): asked again when the prompt was covered before it could be answered
+     * ([com.hayeco.flipspaces.core.hands.HeadUsbAsk]). Locked on itself.
+     */
+    private val usbAsk = com.hayeco.flipspaces.core.hands.HeadUsbAsk()
+
+    private val _usbAsksSpent = MutableStateFlow(false)
+
+    /**
+     * Unreleased (a Flip 6 tester, XBX A01+: head tracking never started, waiting for USB access): Android's prompt was
+     * asked for as often as it is on its own, and access is still missing, so the trackpad offers [askUsbAgain].
+     */
+    val usbAsksSpent: StateFlow<Boolean> = _usbAsksSpent.asStateFlow()
+
+    /** The user's own tap on Allow USB access: Android's prompt comes up at once. Any thread. */
+    fun askUsbAgain(where: String) {
+        synchronized(usbAsk) { usbAsk.askAgain(SystemClock.uptimeMillis()) }
+        synchronized(vitureReconnect) { vitureReconnect.screenOpened() }
+        _usbAsksSpent.value = false
+        Log.i(TAG, "head tracking: USB access asked for again ($where)")
+        kick("Allow USB access")
+    }
 
     // ---- 1.2.10 (Discussion #24, second report): the experimental VITURE reader's USB life ----
 
@@ -994,6 +1078,37 @@ object HeadTracker {
         vitureInterfaceIndex = next
     }
 
+    /**
+     * 1.6.91 (Crr66, VITURE Luma XR 35CA:1131 on 1.6.87, 14 Dec 2026: "Can't switch to 3D anymore", the bridge's answer
+     * "xr_device_provider_initialize returned -2", VITURE's USB_UNAVAILABLE): since 1.6.78 first generation glasses are read
+     * by this app's own reader while the experimental switch is on ([VitureGen1Protocol.ownReaderTracks]), and it holds both
+     * HID interfaces, so VITURE's SDK in the Glasses Bridge could not open the glasses to switch 2D and 3D. Until this
+     * uptime the reader leaves them alone ([yieldVitureToBridge], [vitureBackFromBridge]).
+     */
+    @Volatile private var vitureYieldUntilMs = 0L
+
+    /**
+     * Lets go of first generation VITURE glasses this app reads itself, so the Glasses Bridge can open them; the reader
+     * opens them again after [vitureBackFromBridge] (or [VITURE_YIELD_MAX_MS] at most). True when they were open here.
+     * Any thread.
+     */
+    fun yieldVitureToBridge(why: String): Boolean {
+        vitureYieldUntilMs = SystemClock.uptimeMillis() + VITURE_YIELD_MAX_MS
+        val link = synchronized(vitureReconnect) { vitureLink } as? VitureGen1Link ?: return false
+        Log.i(TAG, "head tracking: ${link.label} let go for the Glasses Bridge ($why); read again once it is done")
+        runCatching { link.close() }
+        return true
+    }
+
+    /** The Glasses Bridge is done with the glasses: the reader may open them again now. */
+    fun vitureBackFromBridge() {
+        if (vitureYieldUntilMs == 0L) return
+        vitureYieldUntilMs = 0L
+        kick("the Glasses Bridge is done with the VITURE glasses")
+    }
+
+    private const val VITURE_YIELD_MAX_MS = 8_000L
+
     /** Closes the open VITURE link (the stop, its answer, the interface released) and marks it closed. Reader thread. */
     private fun closeViture() {
         val link = synchronized(vitureReconnect) {
@@ -1012,7 +1127,10 @@ object HeadTracker {
         SpaceStore(context).vitureHeadTracking = on
         Log.i(TAG, "VITURE head tracking ${if (on) "on" else "off"} (the head tracking screen)")
         synchronized(vitureReconnect) { vitureReconnect.setEnabled(on) }
-        if (on) kick("VITURE head tracking on") else restart(context, "VITURE head tracking off")
+        // Unreleased (Vladyslav: switching experimental tracking on while the Glasses Bridge was already
+        // streaming did not take effect until head tracking was toggled off and back on): restart either
+        // way so a running bridge stream exits immediately and switches to the app's own reader.
+        restart(context, "VITURE head tracking ${if (on) "on" else "off"}")
     }
 
     /**
@@ -1035,7 +1153,10 @@ object HeadTracker {
             val device = androidx.core.content.IntentCompat.getParcelableExtra(intent, android.hardware.usb.UsbManager.EXTRA_DEVICE, android.hardware.usb.UsbDevice::class.java) ?: return
             // 1.4.7: XREAL glasses leaving USB are a real unplug, so the next plug-in asks for 3D again (GlassesDisplayControl).
             if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED && com.hayeco.flipspaces.core.hands.GlassesUsb.isXreal(device.vendorId)) {
+                synchronized(usbAsk) { usbAsk.unplugged() }
+                _usbAsksSpent.value = false
                 GlassesDisplayControl.usbUnplugged(device.productName ?: "XREAL glasses")
+                XbxStereo.usbUnplugged()
                 return
             }
             if (!com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(device.vendorId)) return
@@ -1081,18 +1202,21 @@ object HeadTracker {
         val print = GlassesNetwork.scan(context).fingerprint
         if (!AirImuLink.manager(context).hasPermission(device)) {
             report(HeadTrackingStatus.UsbPermission(name))
-            if (askedUsbFor != device.deviceName) {
-                askedUsbFor = device.deviceName
-                Log.i(TAG, "head tracking: $name found on USB without access to it; asking Android (its USB prompt)")
+            val padInFront = com.hayeco.flipspaces.pointer.PointerSetupNeed.trackpadInFront
+            val ask = synchronized(usbAsk) { if (usbAsk.due(device.deviceName, padInFront, SystemClock.uptimeMillis())) usbAsk.asks else 0 }
+            if (ask > 0) {
+                Log.i(TAG, "head tracking: $name found on USB without access to it; asking Android (its USB prompt, time $ask of ${com.hayeco.flipspaces.core.hands.HeadUsbAsk.MAX_ASKS} this plug-in)")
                 runCatching { com.hayeco.flipspaces.hands.GlassesUsbAccess.requestPermission(context, device) }
                     .onFailure { Log.w(TAG, "head tracking: the USB prompt for $name failed: ${it.javaClass.simpleName}: ${it.message}") }
             }
+            _usbAsksSpent.value = synchronized(usbAsk) { usbAsk.spent }
             return waitFor(1000L, print, context)
         }
+        _usbAsksSpent.value = false
         val link = try {
             AirImuLink.open(context, device, READ_TIMEOUT_MS)
         } catch (e: Exception) {
-            if (Thread.currentThread().isInterrupted) return false
+            if (ended()) return false
             val error = "${e.javaClass.simpleName}: ${e.message}"
             val delay = backoff.nextDelayMs()
             report(HeadTrackingStatus.UsbFailed(name, error))
@@ -1104,6 +1228,8 @@ object HeadTracker {
         _route.value = link.label
         sourceLine = link.label
         Log.i(TAG, "head tracking route: ${link.label}, the IMU's start command sent")
+        // Unreleased (XBX A01+ on a Beam Pro): the MCU handshake and heartbeat those glasses need ([AirMcuHeartbeat]).
+        link.mcuLine?.let { Log.i(TAG, "head tracking: $it") }
         val opened = SystemClock.elapsedRealtime()
         val streamed = try {
             stream(link, link.label, fusion)
@@ -1112,9 +1238,10 @@ object HeadTracker {
             sourceLine = null
             _route.value = null
         }
-        Log.i(TAG, "head tracking stream over ${link.label} ended after ${(SystemClock.elapsedRealtime() - opened) / 1000.0} s: ${_status.value.summary}; ${link.timestampLine}")
-        if (Thread.currentThread().isInterrupted) return false
-        if (streamed) backoff.reset()
+        Log.i(TAG, "head tracking stream over ${link.label} ended after ${(SystemClock.elapsedRealtime() - opened) / 1000.0} s: ${_status.value.summary}; ${link.timestampLine}" + (link.mcuLine?.let { "; $it" } ?: ""))
+        if (ended()) return false
+        // Unreleased: an XBX A01 that sent nothing with its heartbeat going is woken afresh on the next try.
+        if (streamed) backoff.reset() else McuHeartbeat.stop()
         val delay = backoff.nextDelayMs()
         val why = if (streamed) FlipSpacesApp.text(R.string.head_stream_stopped) else FlipSpacesApp.text(R.string.head_air_no_reports, name)
         _answer.value = why
@@ -1131,6 +1258,9 @@ object HeadTracker {
         val rayneo = com.hayeco.flipspaces.core.spatial.RayNeoProtocol.isRayNeo(device.vendorId)
         val name = if (rayneo) RayNeoLink.glassesName(device) else VitureImuLink.glassesName(device)
         val print = GlassesNetwork.scan(context).fingerprint
+        // 1.6.91: the Glasses Bridge has the glasses for a 2D / 3D switch ([yieldVitureToBridge]).
+        val yieldMs = vitureYieldUntilMs - SystemClock.uptimeMillis()
+        if (!rayneo && yieldMs > 0) return waitFor(minOf(yieldMs, 250L), print, context)
         // 1.2.10 (Discussion #24, second report): USB access checked before every open, and asked for again after a
         // plug-in, the switch turned on or access lost ([VitureReconnect]); 1.2.8 asked once per device name for good.
         val permitted = VitureImuLink.manager(context).hasPermission(device)
@@ -1167,7 +1297,7 @@ object HeadTracker {
             else if (gen1) VitureGen1Link.open(context, device, axes, READ_TIMEOUT_MS)
             else VitureImuLink.open(context, device, axes, READ_TIMEOUT_MS, vitureInterfaceFor(device))
         } catch (e: Exception) {
-            if (Thread.currentThread().isInterrupted) return false
+            if (ended()) return false
             val error = "${e.javaClass.simpleName}: ${e.message}"
             // 1.6.5: an interface that would not open or start counts as silent, so the next try is the next one.
             if (!gen1 && !rayneo && VitureImuLink.manager(context).hasPermission(device)) vitureInterfaceAfter(device, 0)
@@ -1197,7 +1327,7 @@ object HeadTracker {
         }
         Log.i(TAG, "head tracking stream over ${link.label} ended after ${(SystemClock.elapsedRealtime() - opened) / 1000.0} s: ${_status.value.summary}; ${link.clockLine}; ${link.counts}")
         if (!gen1 && !rayneo) vitureInterfaceAfter(device, link.counts.bytes)
-        if (Thread.currentThread().isInterrupted) return false
+        if (ended()) return false
         if (streamed) backoff.reset()
         val delay = backoff.nextDelayMs()
         if (streamed) {
@@ -1225,7 +1355,7 @@ object HeadTracker {
         val link = try {
             GlassesBridgeLink.open(context, SpaceStore(context).vitureAxes, READ_TIMEOUT_MS)
         } catch (e: Exception) {
-            if (Thread.currentThread().isInterrupted) return false
+            if (ended()) return false
             val error = e.message ?: e.javaClass.simpleName
             val delay = backoff.nextDelayMs()
             report(HeadTrackingStatus.UsbFailed(name, error))
@@ -1248,7 +1378,7 @@ object HeadTracker {
             _route.value = null
         }
         Log.i(TAG, "head tracking through the bridge ended after ${(SystemClock.elapsedRealtime() - opened) / 1000.0} s: ${_status.value.summary}; ${link.clockLine}")
-        if (Thread.currentThread().isInterrupted) return false
+        if (ended()) return false
         if (streamed) backoff.reset()
         val delay = backoff.nextDelayMs()
         val why = if (streamed) FlipSpacesApp.text(R.string.head_stream_stopped) else link.noReportsHint
@@ -1297,8 +1427,9 @@ object HeadTracker {
         val rest = fusion.takeRestGravity() ?: return
         val c = appContext ?: return
         val store = SpaceStore(c)
-        // 1.6.20: a tested model's own layout is known, so a head lying back never turns it ([GravityAxes]).
-        val verdict = com.hayeco.flipspaces.core.spatial.GravityAxes.check(rest, settings.axes, store.modelAxes, store.model.layoutKnown)
+        // 1.6.20: a tested model's own layout is known, so a head lying back never turns it ([GravityAxes]). Unreleased: the
+        // XBX A01's and A01+'s too ([SpaceStore.layoutKnown]).
+        val verdict = com.hayeco.flipspaces.core.spatial.GravityAxes.check(rest, settings.axes, store.modelAxes, store.layoutKnown)
         lastRestGravity = rest.raw
         lastAxesCheck = verdict.line
         Log.i(TAG, verdict.line)
@@ -1320,9 +1451,19 @@ object HeadTracker {
         lastSampleHostNs = 0L
     }
 
+    private val beatBusy = AtomicBoolean(false)
+    private val beatThread by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "PocketXR-tracking-line").apply { isDaemon = true } }
+    }
+
     private val beatTick = object : Runnable {
         override fun run() {
-            runCatching { logBeat() }.onFailure { Log.w(TRACK_TAG, "tracking line failed: ${it.javaClass.simpleName}: ${it.message}") }
+            // Off the main thread: the line reads the USB list from Android, and a OnePlus 12 on Android 17 waited there
+            // until Android called the app frozen (Play, 1.9.0). A line still waiting skips the next ones.
+            if (beatBusy.compareAndSet(false, true)) beatThread.execute {
+                runCatching { logBeat() }.onFailure { Log.w(TRACK_TAG, "tracking line failed: ${it.javaClass.simpleName}: ${it.message}") }
+                beatBusy.set(false)
+            }
             graceHandler.postDelayed(this, BEAT_MS)
         }
     }
@@ -1374,6 +1515,33 @@ object HeadTracker {
 
     /** The last level calibration's result in plain words, for the head tracking screen. */
     val level: StateFlow<String?> = _level.asStateFlow()
+
+    /** Incremented when the user manually triggers recalibration, so the Space re-arms [RestHint]. */
+    @Volatile var recalibrateEpoch = 0
+        private set
+
+    private val _recalibrate = MutableStateFlow<String?>(null)
+
+    /** Status message after manually triggering glasses recalibration on the head tracking screen. */
+    val recalibrate: StateFlow<String?> = _recalibrate.asStateFlow()
+
+    /**
+     * Unreleased (Vladyslav: manual recalibration when switching glasses or seeing drift): clears the
+     * saved gyro bias and level calibration for the current glasses, re-arms the lay-flat prompt in
+     * the Space, and restarts head tracking so resting the glasses flat measures a fresh static bias.
+     */
+    fun recalibrateGlasses(context: Context) {
+        val store = SpaceStore(context)
+        store.clearGyroCalibration()
+        store.clearLevel()
+        staticBiasKnown = false
+        recalibrateEpoch++
+        applySettings(context)
+        _level.value = null
+        _recalibrate.value = context.getString(R.string.head_recalibrate_started)
+        Log.i(TAG, "recalibrate glasses: cleared gyro bias and level calibration for ${store.model.label}; restarting head tracking")
+        restart(context, "recalibrate glasses")
+    }
 
     /** Takes the level calibration on the next IMU read: the display is held level now. Any thread. */
     fun takeLevelCalibration() {
@@ -1435,7 +1603,7 @@ object HeadTracker {
                     nudged = false
                     if (kicked != null) return true
                 }
-                if (Thread.currentThread().isInterrupted) return false
+                if (ended()) return false
                 if (GlassesNetwork.scan(context).fingerprint != print) return true
             }
         } catch (_: InterruptedException) {
@@ -1458,7 +1626,7 @@ object HeadTracker {
                 return route.open(context, route.host, OneImuProtocol.STREAM_PORT, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
             } catch (e: Exception) {
                 val error = "${e.javaClass.simpleName}: ${e.message}"
-                if (route.kind != HeadRouteKind.DIRECT || HeadRoutePlan.bindRefused(error) || tries >= DIRECT_RETRIES || Thread.currentThread().isInterrupted) throw e
+                if (route.kind != HeadRouteKind.DIRECT || HeadRoutePlan.bindRefused(error) || tries >= DIRECT_RETRIES || ended()) throw e
                 tries++
                 Log.i(TAG, "connect over ${route.label} failed ($error); the glasses may still be coming up, so the app's own socket again in $DIRECT_RETRY_MS ms (try ${tries + 1} of ${DIRECT_RETRIES + 1})")
                 Thread.sleep(DIRECT_RETRY_MS)
@@ -1615,11 +1783,11 @@ object HeadTracker {
         val fused = ArrayList<HeadPose>(64)
         // 0.5.55: the GC figures at the last chain line, for the "head gc:" line ([gcLine]).
         gcMark()
-        while (!Thread.currentThread().isInterrupted) {
+        while (!ended()) {
             val n = try {
                 source.read(reports)
             } catch (e: Exception) {
-                if (Thread.currentThread().isInterrupted) return everStreamed
+                if (ended()) return everStreamed
                 if (everStreamed) report(HeadTrackingStatus.Lost(label, "${e.javaClass.simpleName}: ${e.message}"))
                 else report(HeadTrackingStatus.ConnectFailed(label, "read failed: ${e.javaClass.simpleName}: ${e.message}"))
                 return everStreamed
@@ -1629,6 +1797,8 @@ object HeadTracker {
                 else HeadTrackingStatus.NoReports(label, ((SystemClock.elapsedRealtime() - startMs) / 1000).toInt(), source.counts.bytes, source.counts, source.noReportsHint))
                 return everStreamed
             }
+            // Stopped during the read: its reports are not drawn, another reader may have the glasses.
+            if (ended()) return everStreamed
             val nowMs = SystemClock.elapsedRealtime()
             if (resetRequested.getAndSet(false)) {
                 fusion.reset()

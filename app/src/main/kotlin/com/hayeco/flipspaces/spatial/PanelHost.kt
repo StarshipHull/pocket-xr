@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import com.hayeco.flipspaces.Log
 import android.view.Surface
 import com.hayeco.flipspaces.FlipSpacesApp
@@ -23,7 +24,8 @@ import com.hayeco.flipspaces.platform.ShizukuBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import rikka.shizuku.Shizuku
+import com.hayeco.flipspaces.core.shell.ShellBackend
+import com.hayeco.flipspaces.platform.ShellAccess
 import java.util.concurrent.Executors
 
 /**
@@ -79,7 +81,8 @@ object PanelHost {
     // 1.2.3: 17, the virtual gamepad (gamepadOpen, gamepadInput, gamepadClose) and injectTouches (issue 59).
     // 1.6.45: 18, removeTasks; and every service started since 1.2.3 had kept 17 though 1.6.16 to 1.6.44 added calls.
     // Bridge test 11: 19, launchFullScreen.
-    // neckband3: 20, allRootTaskLines.
+    // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
+    // neckband3: 21, allRootTaskLines (51) and neckbandProbe (50).
     private const val SERVICE_VERSION = 20
 
     /**
@@ -177,16 +180,31 @@ object PanelHost {
     @Volatile private var appContext: Context? = null
     private var listening = false
 
-    /** Shizuku came back (started again after a stop or reboot): bind again if a Space wants panels. */
-    private val binderReceived = Shizuku.OnBinderReceivedListener {
-        Log.i(TAG, "Shizuku binder received")
-        appContext?.let { ctx -> main.post { if (wanted) connect(ctx) } }
+    /**
+     * Unreleased (built-in shell helper): Shizuku's binder listeners, or the built-in helper's, through [ShellAccess].
+     * Only the chosen backend's news counts; the bound one's loss also counts after a switch.
+     */
+    private val shellListener = object : ShellAccess.Listener {
+        /** The backend came back (started again after a stop or reboot): bind again if a Space wants panels. */
+        override fun available(backend: ShellBackend) {
+            if (backend != ShellAccess.backend()) return
+            Log.i(TAG, "${backend.name} shell available")
+            appContext?.let { ctx -> main.post { if (wanted) connect(ctx) } }
+        }
+
+        override fun lost(backend: ShellBackend) {
+            if (backend != (bound?.backend ?: ShellAccess.backend())) return
+            when (backend) {
+                // Shizuku stopped: the panel process may live on with its displays, so they are released through it.
+                ShellBackend.SHIZUKU -> lost(PanelLoss.SHIZUKU_DIED, "Shizuku stopped")
+                // The built-in helper hosts the panel service in its own process: both are gone.
+                ShellBackend.BUILT_IN -> main.post { if (host != null) lost(PanelLoss.SERVICE_DIED, "the built-in shell helper stopped") }
+            }
+        }
     }
 
-    /** Shizuku stopped: the panel process may live on with its displays, so they are released through it. */
-    private val binderDead = Shizuku.OnBinderDeadListener {
-        lost(PanelLoss.SHIZUKU_DIED, "Shizuku stopped")
-    }
+    /** The backend the panel service was last bound through (unbound through the same one after a switch). */
+    @Volatile private var bound: ShellAccess? = null
 
     /** True between connect and disconnect: a Space wants the panel service. */
     @Volatile private var wanted = false
@@ -225,24 +243,25 @@ object PanelHost {
      * (0.4.4). Needs the Shizuku server; without it the record went with it.
      */
     private fun dropRecord(why: String) {
-        if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) return
+        val shell = bound ?: ShellAccess.current()
+        if (!shell.alive()) return
         val context = appContext ?: return
-        runCatching { Shizuku.unbindUserService(serviceArgs(context), connection, true) }
+        runCatching { shell.unbindPanelHost(context, connection, SERVICE_VERSION, remove = true) }
             .onSuccess { Log.i(TAG, "removed Shizuku's record of the panel service ($why)") }
             .onFailure { Log.w(TAG, "removing Shizuku's record of the panel service failed: ${it.javaClass.simpleName}: ${it.message}") }
     }
 
     private val calls = Executors.newSingleThreadExecutor { Thread(it, "panel-host") }
+
+    /**
+     * Unreleased: the service's slow reads, which change nothing (a `dumpsys` takes 0.2 to 0.3 s on a Beam Pro, and Wide
+     * view's check runs one every 5 s a window). On [calls] every scroll and tap made meanwhile waited for them, and then
+     * came all at once.
+     */
+    private val reads = Executors.newSingleThreadExecutor { Thread(it, "panel-host-reads") }
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var host: IPanelHost? = null
 
-    /** The same arguments each time: Shizuku keys its record of the service by them. */
-    private fun serviceArgs(context: Context): Shizuku.UserServiceArgs =
-        Shizuku.UserServiceArgs(ComponentName(context.packageName, PanelHostService::class.java.name))
-            .daemon(false)
-            .processNameSuffix("panels")
-            .debuggable(false)
-            .version(SERVICE_VERSION)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -281,10 +300,7 @@ object PanelHost {
         wanted = true
         if (!listening) {
             listening = true
-            runCatching {
-                Shizuku.addBinderReceivedListener(binderReceived)
-                Shizuku.addBinderDeadListener(binderDead)
-            }
+            ShellAccess.addListener(shellListener)
         }
         val status = ShizukuBridge.status(context)
         if (status != ShizukuStatus.READY) {
@@ -300,23 +316,30 @@ object PanelHost {
         }
         // A try is waiting for its connection or its retry: the backoff decides when to bind again.
         if (host != null || _state.value == State.Binding || retryPending) return
-        setState(State.Binding, "binding the Shizuku user service")
+        setState(State.Binding, "binding the panel service (${ShellAccess.backend().name})")
         bind(context)
     }
 
     private val retry = BindRetry()
+
+    /**
+     * Unreleased (Crr66, Galaxy S20 on 1.6.86: windows said "Starting the panel service" for good): bind tries since the
+     * last connection. Shizuku answering while every try gets no service used to look like a start in progress.
+     */
+    val bindTries: Int get() = retry.tries
     private var retryPending = false
     private val retryRunnable = Runnable { retryBind() }
 
     /** One bind try; the next one follows after [BindRetry]'s wait unless the service connects first. Main thread. */
     private fun bind(context: Context) {
-        val a = serviceArgs(context)
+        val shell = ShellAccess.current(context)
         val wait = retry.tried()
-        Log.i(TAG, "bind try ${retry.tries}: asking Shizuku for the panel service; next try in ${wait / 1000} s if it does not connect")
+        Log.i(TAG, "bind try ${retry.tries}: asking ${shell.backend.name} for the panel service; next try in ${wait / 1000} s if it does not connect")
         try {
-            Shizuku.bindUserService(a, connection)
+            bound = shell
+            shell.bindPanelHost(context, connection, SERVICE_VERSION)
         } catch (e: Exception) {
-            setState(State.Failed(FlipSpacesApp.text(R.string.panel_shizuku_would_not_start, "${e.javaClass.simpleName}: ${e.message}")), "bindUserService threw (try ${retry.tries})")
+            setState(State.Failed(FlipSpacesApp.text(com.hayeco.flipspaces.platform.helper.HelperFix.res(R.string.panel_shizuku_would_not_start, R.string.panel_shizuku_would_not_start_helper), "${e.javaClass.simpleName}: ${e.message}")), "bindUserService threw (try ${retry.tries})")
         }
         retryPending = true
         main.postDelayed(retryRunnable, wait)
@@ -394,14 +417,15 @@ object PanelHost {
     /** 0.5.21: the unbind after [KEEP_BOUND_MS] with no Space back. Main thread. */
     private val stopRunnable = Runnable {
         if (wanted) return@Runnable
-        val a = appContext?.let { serviceArgs(it) }
+        val a = appContext
+        val shell = bound
         val had = host != null
         host = null
         // On the calls thread, after the releases above.
         calls.execute {
             main.post {
                 // A new Space that came up meanwhile keeps the service.
-                if (a != null && !wanted) runCatching { Shizuku.unbindUserService(a, connection, true) }
+                if (a != null && shell != null && !wanted) runCatching { shell.unbindPanelHost(a, connection, SERVICE_VERSION, remove = true) }
             }
         }
         if (had) Log.i(TAG, "the panel service unbound: no Space came back")
@@ -443,12 +467,7 @@ object PanelHost {
                 Log.w(PANEL_TAG, "create for $label (try $attempt) failed: the panel service is not connected")
             }
             try {
-                val name = PanelDisplays.displayName(label)
-                // 0.5.52: on the virtual device when the Developer switch is on, without the own group flag (a device display's
-                // group is the device's); the plain display if Android refuses.
-                var id = if (onVirtualDevice) h.createDisplayOnDevice(name, width, height, dpi, PanelDisplays.flags(Build.VERSION.SDK_INT) and PanelDisplays.FLAG_OWN_DISPLAY_GROUP.inv(), surface, refreshRate) else -1
-                if (onVirtualDevice) Log.i(PANEL_TAG, if (id >= 0) "display $id for $label made on the virtual device" else "virtual device display for $label refused (${h.lastError()}); a plain display instead")
-                if (id < 0) id = h.createDisplay(name, width, height, dpi, PanelDisplays.flags(Build.VERSION.SDK_INT), surface, refreshRate)
+                val id = makeDisplay(h, label, width, height, surface, refreshRate, dpi)
                 if (id < 0) {
                     val why = h.lastError()
                     Log.w(PANEL_TAG, "create for $label (try $attempt) failed: Creating the panel display failed: $why")
@@ -464,16 +483,77 @@ object PanelHost {
                 // brought it to the front there and the new window stayed grey ([com.hayeco.flipspaces.pcscreen.PcScreenOldTask]).
                 if (packageName == FlipSpacesApp.app.packageName) com.hayeco.flipspaces.pcscreen.PcScreenOldTask.clear(FlipSpacesApp.app, activityName)
                 // 0.5.37: a new instance when the Menu's switch is on.
+                val landing = landingWatch(h, packageName, newInstance)
                 var launchError = h.launchNew(id, packageName, activityName, newInstance)
                 Log.i(PANEL_TAG, "launch $label on display $id: ${launchError ?: "launched"}; ${h.describeDisplay(id)}")
                 // 1.6.84 (issue #273): a saved window's launcher activity the app no longer has: its current one, once.
                 launchError = retryStaleActivity(h, id, label, packageName, activityName, newInstance, launchError)
+                if (launchError == null) followLanding(landing, id, label, gen)
                 done(id, launchError?.let { FlipSpacesApp.text(R.string.panel_launch_refused, label, it) }, gen)
             } catch (e: Exception) {
                 val why = "${e.javaClass.simpleName}: ${e.message}"
                 Log.w(PANEL_TAG, "create for $label (try $attempt) failed: Panel service call failed: $why")
                 done(null, FlipSpacesApp.text(R.string.panel_service_call_failed, why), gen)
             }
+        }
+    }
+
+    /** A window's display; under 0 when Android refused it. Calls' thread. */
+    private fun makeDisplay(h: IPanelHost, label: String, width: Int, height: Int, surface: Surface, refreshRate: Float, dpi: Int): Int {
+        val name = PanelDisplays.displayName(label)
+        // 0.5.52: on the virtual device (on by default since 1.6.89, the Developer switch turns it off), without the own
+        // group flag (a device display's group is the device's); the plain display if Android refuses.
+        val id = if (onVirtualDevice) h.createDisplayOnDevice(name, width, height, dpi, PanelDisplays.flags(Build.VERSION.SDK_INT) and PanelDisplays.FLAG_OWN_DISPLAY_GROUP.inv(), surface, refreshRate) else -1
+        if (onVirtualDevice) Log.i(PANEL_TAG, if (id >= 0) "display $id for $label made on the virtual device" else "virtual device display for $label refused (${h.lastError()}); a plain display instead")
+        return if (id >= 0) id else h.createDisplay(name, width, height, dpi, PanelDisplays.flags(Build.VERSION.SDK_INT), surface, refreshRate)
+    }
+
+    /**
+     * Unreleased ([com.hayeco.flipspaces.core.spatial.ResizeLockGuard]): a window's new size as a new display, with what
+     * runs on [from] moved onto it. [done] gets the new display, or null and why with [from] as it was; the caller then
+     * releases [from]. Its generation is the one the call ran on.
+     */
+    fun moveToNewDisplay(
+        from: Int, label: String, width: Int, height: Int, surface: Surface, refreshRate: Float, dpi: Int,
+        done: (id: Int?, error: String?, generation: Int) -> Unit,
+    ) {
+        calls.execute {
+            val gen = generation
+            val h = host ?: return@execute done(null, notConnected(), gen)
+            var made = -1
+            val moved = ArrayList<Int>()
+            val error = try {
+                val tasks = com.hayeco.flipspaces.core.spatial.ResizeLockGuard.toMove(tasksOn(h, listOf(from)).orEmpty())
+                if (tasks.isEmpty()) {
+                    "no app on display $from to move"
+                } else {
+                    made = makeDisplay(h, label, width, height, surface, refreshRate, dpi)
+                    if (made < 0) {
+                        "no new display: ${h.lastError()}"
+                    } else {
+                        // Before the move, so the tasks are known to be in a window ([keepAppsOnWindows] in the Space).
+                        panelDisplayIds += made
+                        reportedDisplayIds += made
+                        tasks.firstNotNullOfOrNull { task ->
+                            h.moveTaskToDisplay(task, made)?.let { "task $task not moved: $it" }.also { if (it == null) moved += task }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                "${e.javaClass.simpleName}: ${e.message}"
+            }
+            if (error == null) {
+                Log.i(PANEL_TAG, "$label moved from display $from to new display $made, ${width}x$height at $dpi dpi (tasks ${moved.joinToString()})")
+                return@execute done(made, null, gen)
+            }
+            Log.w(PANEL_TAG, "$label not moved to a new display: $error")
+            if (made >= 0) {
+                // What did move goes back before its display goes, which would end it.
+                for (task in moved) runCatching { h.moveTaskToDisplay(task, from) }
+                panelDisplayIds -= made
+                runCatching { h.releaseDisplay(made) }
+            }
+            done(null, error, gen)
         }
     }
 
@@ -585,6 +665,26 @@ object PanelHost {
         if (m.delayMs > 0) main.postDelayed(send, m.delayMs) else send.run()
     }
 
+    /** Unreleased: whether a text field on [displayId] brings up the phone's keyboard ([IPanelHost.phoneKeyboard]). */
+    fun phoneKeyboard(displayId: Int, on: Boolean) {
+        calls.execute {
+            val h = host ?: return@execute
+            val err = runCatching { h.phoneKeyboard(displayId, on) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+            if (err != null) Log.w(PANEL_TAG, "display $displayId: $err")
+        }
+    }
+
+    /** Unreleased: whether an app on [displayId] asked for a keyboard since [sinceMs] (uptime; [IPanelHost.textField]). */
+    fun textField(displayId: Int, sinceMs: Long, done: (String) -> Unit) {
+        val service = host
+        reads.execute {
+            val reply = service?.let { h ->
+                runCatching { h.textField(displayId, sinceMs) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+            } ?: "the panel service is not connected"
+            done(reply)
+        }
+    }
+
     /** A key event for the app on [displayId] (0.4.1): a keyboard's keys, or Back. */
     fun key(displayId: Int, action: Int, keyCode: Int, metaState: Int, repeat: Int, downTime: Long, problem: (String) -> Unit) {
         calls.execute {
@@ -599,7 +699,7 @@ object PanelHost {
         calls.execute {
             val h = host
             if (h == null) {
-                main.post { done(FlipSpacesApp.text(R.string.panel_service_not_connected_shizuku)) }
+                main.post { done(FlipSpacesApp.text(com.hayeco.flipspaces.platform.helper.HelperFix.res(R.string.panel_service_not_connected_shizuku, R.string.panel_service_not_connected_shizuku_helper))) }
                 return@execute
             }
             val err = runCatching { h.gamepadOpen() }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
@@ -672,6 +772,54 @@ object PanelHost {
         }
     }
 
+    /**
+     * Unreleased (a folded Flip 6: a window's app opened on the cover screen): what is on the phone's screens just before
+     * [packageName] starts in a window, for [followLanding]. Null for Pocket XR's own windows, whose tasks cannot be told
+     * from its trackpad's here, and when the screens could not be read. Panel thread only.
+     */
+    private fun landingWatch(h: IPanelHost, packageName: String, newInstance: Boolean): com.hayeco.flipspaces.core.spatial.LandingWatch? {
+        if (packageName == FlipSpacesApp.app.packageName) return null
+        val before = tasksOn(h, com.hayeco.flipspaces.CoverTrackpad.phoneScreenIds()) ?: return null
+        return com.hayeco.flipspaces.core.spatial.LandingWatch(packageName, newInstance, before, SystemClock.uptimeMillis())
+    }
+
+    /** Looks until the started app is in its window on [displayId], and moves it there from the phone if need be. */
+    private fun followLanding(watch: com.hayeco.flipspaces.core.spatial.LandingWatch?, displayId: Int, label: String, gen: Int) {
+        if (watch == null) return
+        main.postDelayed({
+            calls.execute {
+                val h = host ?: return@execute
+                // The window closed meanwhile, or the service came back with new displays.
+                if (gen != generation || displayId !in panelDisplayIds) return@execute
+                val phones = com.hayeco.flipspaces.CoverTrackpad.phoneScreenIds()
+                when (val step = watch.check(tasksOn(h, listOf(displayId)), tasksOn(h, phones), SystemClock.uptimeMillis())) {
+                    com.hayeco.flipspaces.core.spatial.LandingWatch.Step.Done -> Unit
+                    com.hayeco.flipspaces.core.spatial.LandingWatch.Step.Wait -> followLanding(watch, displayId, label, gen)
+                    is com.hayeco.flipspaces.core.spatial.LandingWatch.Step.Move -> {
+                        val err = runCatching { h.moveTaskToDisplay(step.taskId, displayId) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+                        Log.i(PANEL_TAG, "$label opened on the phone (task ${step.taskId}, phone displays ${phones.joinToString()}) instead of its window; moved to display $displayId: ${err ?: "done"}")
+                        if (err == null) focus(displayId, "$label moved into its window from the phone")
+                        followLanding(watch, displayId, label, gen)
+                    }
+                }
+            }
+        }, com.hayeco.flipspaces.core.spatial.LandingWatch.CHECK_MS)
+    }
+
+    /** The root tasks on every one of [displays]; null when one could not be read, as a part would look like tasks gone. */
+    private fun tasksOn(h: IPanelHost, displays: List<Int>): List<com.hayeco.flipspaces.core.spatial.LaunchDisplay.PhoneTask>? =
+        displays.flatMap { d ->
+            com.hayeco.flipspaces.core.spatial.LaunchDisplay.parse(runCatching { h.rootTaskLines(d) }.getOrNull() ?: return null)
+        }
+
+    /** Unreleased: [rootTasks] on every one of the phone's own screens, the cover included. */
+    fun phoneTasks(done: (List<com.hayeco.flipspaces.core.spatial.LaunchDisplay.PhoneTask>?) -> Unit) {
+        calls.execute {
+            val h = host ?: return@execute done(null)
+            done(tasksOn(h, com.hayeco.flipspaces.CoverTrackpad.phoneScreenIds()))
+        }
+    }
+
     /** 1.1.15: the root tasks on [displayId] ([LaunchDisplay.parse]); null when the service could not tell. */
     fun rootTasks(displayId: Int, done: (List<com.hayeco.flipspaces.core.spatial.LaunchDisplay.PhoneTask>?) -> Unit) {
         calls.execute {
@@ -728,9 +876,13 @@ object PanelHost {
             // (0.5.37's New instance, NEW_TASK | MULTIPLE_TASK): the window gets the app; a copy left on the phone stays there.
             // 1.6.52: a PC screen is one task (singleTask, so a new instance is not made): its old one goes first.
             if (packageName == FlipSpacesApp.app.packageName) com.hayeco.flipspaces.pcscreen.PcScreenOldTask.clear(FlipSpacesApp.app, activityName)
+            val gen = generation
+            val landing = landingWatch(h, packageName, true)
             val first = runCatching { h.launchNew(displayId, packageName, activityName, true) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
             Log.i(PANEL_TAG, "reopen $label on display $displayId (a new instance there): ${first ?: "launched"}")
-            done(retryStaleActivity(h, displayId, label, packageName, activityName, true, first))
+            val error = retryStaleActivity(h, displayId, label, packageName, activityName, true, first)
+            if (error == null) followLanding(landing, displayId, label, gen)
+            done(error)
         }
     }
 
@@ -747,19 +899,34 @@ object PanelHost {
         }
     }
 
-    /** 0.5.21: the window's Refresh: the app's activity started anew on [displayId] with its task cleared. */
-    fun refresh(displayId: Int, label: String, packageName: String, activityName: String, done: (String?) -> Unit) {
+    /** After a task is closed, before its app is started again: Android ends the process in this time. */
+    private const val CLOSE_SETTLE_MS = 400L
+
+    /**
+     * 0.5.21: the window's Refresh: the app's activity started anew on [displayId] with its task cleared. [closeFirst]: its
+     * task there is closed before, so that Android can end the app's process ([com.hayeco.flipspaces.core.spatial.StaleDensity]);
+     * if that fails the app is refreshed as usual.
+     */
+    fun refresh(displayId: Int, label: String, packageName: String, activityName: String, closeFirst: Boolean = false, done: (String?) -> Unit) {
         calls.execute {
             val h = host ?: return@execute done(notConnected())
+            val gen = generation
+            val landing = landingWatch(h, packageName, false)
+            if (closeFirst) {
+                val reply = runCatching { h.closeApp(displayId, packageName) }.getOrElse { "failed: ${it.javaClass.simpleName}: ${it.message}" }
+                Log.i(PANEL_TAG, "refresh $label: closed first: $reply")
+                Thread.sleep(CLOSE_SETTLE_MS)
+            }
             val err = runCatching { h.refresh(displayId, packageName, activityName) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
             Log.i(PANEL_TAG, "refresh $label on display $displayId: ${err ?: "started anew"}")
+            if (err == null) followLanding(landing, displayId, label, gen)
             done(err)
         }
     }
 
     /** Packages with a FLAG_SECURE window on [displayId] (0.4.1); empty when none or unknown. */
     fun secure(displayId: Int, done: (List<String>) -> Unit) {
-        calls.execute {
+        reads.execute {
             val h = host ?: return@execute done(emptyList())
             done(runCatching { h.secureWindows(displayId)?.toList() ?: emptyList() }.getOrDefault(emptyList()))
         }
@@ -882,7 +1049,7 @@ object PanelHost {
     /** 0.5.19: SurfaceFlinger's `--latency` table for the Space's layer (see IPanelHost.presentTimes). */
     fun presentTimes(done: (String) -> Unit) {
         val service = host
-        calls.execute {
+        reads.execute {
             val reply = service?.let { h ->
                 runCatching { h.presentTimes(SpaceActivity::class.java.name) }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
             } ?: "unknown: the panel service is not connected"
@@ -893,7 +1060,7 @@ object PanelHost {
     /** 0.5.21 (Wide view): the display's part of `dumpsys activity activities` (see IPanelHost.appShape). */
     fun appShape(displayId: Int, done: (String) -> Unit) {
         val service = host
-        calls.execute {
+        reads.execute {
             val reply = service?.let { h ->
                 runCatching { h.appShape(displayId) }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
             } ?: "unknown: the panel service is not connected"
@@ -915,7 +1082,7 @@ object PanelHost {
     /** 0.5.19: why [packageName]'s process last ended (see IPanelHost.exitReason). */
     fun exitReason(packageName: String, done: (String) -> Unit) {
         val service = host
-        calls.execute {
+        reads.execute {
             val reply = service?.let { h ->
                 runCatching { h.exitReason(packageName) }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
             } ?: "unknown: the panel service is not connected"

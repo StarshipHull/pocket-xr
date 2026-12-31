@@ -33,8 +33,10 @@ class TrackpadMenu126Test {
     fun theEverySessionThingsAreTheQuickTilesFirst() {
         val quick = TrackpadMenu.sections(session).first()
         assertEquals(Section.QUICK, quick.first)
-        assertEquals(listOf(Item.STEADY, Item.POCKET_MODE, Item.GAME_KEYS, Item.CONTROL_CENTER, Item.RECORD, Item.WALLPAPER, Item.PHONE_HOME, Item.SETTINGS), quick.second)
+        assertEquals(listOf(Item.CONTROL_CENTER, Item.POCKET_MODE, Item.STEADY, Item.GAME_KEYS, Item.RECORD, Item.WALLPAPER, Item.PHONE_HOME, Item.SETTINGS), quick.second)
         assertEquals(listOf(Item.TEXT_SIZE, Item.SIDE_BY_SIDE), TrackpadMenu.sections(session)[1].second)
+        // AI 3D's switch only in a build that can do it.
+        assertEquals(listOf(Item.TEXT_SIZE, Item.AI_3D, Item.SIDE_BY_SIDE), TrackpadMenu.sections(session.copy(ai3dShown = true))[1].second)
     }
 
     @Test
@@ -60,7 +62,7 @@ class TrackpadMenu126Test {
             assertFalse("$gone", gone in items)
         }
         // Settings stay, so they can be set before the Space opens.
-        for (kept in listOf(Item.PHONE_HOME, Item.SETTINGS, Item.LOCK_SCREENS, Item.PRESETS, Item.CURSOR_SPEED, Item.NEW_WINDOWS_CURVE, Item.HOW_TO, Item.RESET, Item.DEVELOPER)) {
+        for (kept in listOf(Item.PHONE_HOME, Item.SETTINGS, Item.LOCK_SCREENS, Item.PRESETS, Item.CURSOR_SPEED, Item.NEW_WINDOWS_CURVE, Item.IMMERSIVE_FLAT, Item.HOW_TO, Item.RESET, Item.DEVELOPER)) {
             assertTrue("$kept", kept in items)
         }
     }
@@ -91,6 +93,8 @@ class TrackpadMenu126Test {
         assertFalse(Item.AIR_DISPLAY in TrackpadMenu.items(session))
         assertEquals(listOf(Item.AIR_DISPLAY), TrackpadMenu.items(session.copy(airOffered = true)).filter { it == Item.AIR_DISPLAY || it == Item.AIR_DISPLAY_MODE })
         assertTrue(Item.AIR_DISPLAY_MODE in TrackpadMenu.items(session.copy(airOffered = true, airOn = true)))
+        // XBX glasses: their mode, without the Air's untested switch.
+        assertEquals(listOf(Item.AIR_DISPLAY_MODE), TrackpadMenu.items(session.copy(xbxShown = true)).filter { it == Item.AIR_DISPLAY || it == Item.AIR_DISPLAY_MODE })
         assertTrue(Item.SIDE_BY_SIDE_FLAT in TrackpadMenu.items(session.copy(sideBySideOn = true)))
         assertFalse(Item.SIDE_BY_SIDE_FLAT in TrackpadMenu.items(session))
         assertTrue(Item.DEVELOPER_CARD in TrackpadMenu.items(session.copy(developerShown = true)))
@@ -121,7 +125,7 @@ class TrackpadMenu126Test {
         // Control Center on the glasses has (1.3.4).
         val all = State(
             spaceActive = true, phoneLocked = true, steadyOffered = true, gameKeysOn = true, recording = true,
-            controllerMode = GameControllerMode.TOUCH, textSizeShown = true, shapeShown = true, sideBySideShown = true, sideBySideOn = true,
+            controllerMode = GameControllerMode.TOUCH, textSizeShown = true, shapeShown = true, ai3dShown = true, sideBySideShown = true, sideBySideOn = true,
             swipeScrollShown = true, windowCount = 2, glassesKnown = true, airOffered = true, airOn = true, directionApplies = true, developerShown = true, playBuild = true,
         )
         val open = TrackpadMenu.items(all)

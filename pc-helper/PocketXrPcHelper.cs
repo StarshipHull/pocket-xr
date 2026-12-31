@@ -18,10 +18,17 @@
 //            screen needs (launch, mouse, keyboard); with "virtual":true (Moonlight on Linux and macOS, which cannot ask for
 //            one) also Apollo's "always use virtual display"; {"ok":true} or {"ok":false,"why":"..."}
 //        {"op":"screens-setup","token":"...","phone":"..."}  asks the PC's user, then runs the PC screens setup
+// Protocol v2 (Dec 2026): the token never crosses the network after pairing. The phone sends {"op":"hello","v":2}; the
+// helper answers {"ok":true,"v":2,"nonce":"<hex>"} and reads one more line on the same connection:
+//   {"v":2,"id":"<SHA-256 hex of the token>","body":"<the request above, as a JSON string, without token>",
+//    "auth":"<HMAC-SHA256 hex, key = the token, over nonce + "\n" + body>"}
+// and answers the body as if it carried the token. Once a phone has used v2, its token alone (v1) is refused. Old phones
+// still use v1. See pc-helper/PROTOCOL-V2.md.
 // A phone is allowed once on the PC (pair); its token is enough after that. Tokens live in
 // %APPDATA%\PocketXR\pc-helper.json; "Forget phones" in the tray menu clears them.
 //
-// Installs itself: run from anywhere, it copies itself to %LOCALAPPDATA%\PocketXR\PcHelper and starts with Windows.
+// Installs itself: run from anywhere, it copies itself to %LOCALAPPDATA%\PocketXR\PcHelper, starts with Windows and adds
+// itself to the Start menu (so Windows search finds it). Opened again while it runs, it shows a tray balloon.
 //
 // PC screens: the PC screens setup (pc-screens\PocketXR-PC-Screens.ps1) is built in, run from the tray menu or when a
 // phone asks; it saves Apollo's web login for this helper (DPAPI, this Windows user only), so the helper can type
@@ -45,6 +52,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -58,26 +66,51 @@ namespace PocketXr
         [STAThread]
         static void Main(string[] args)
         {
+            // A build check (protocol v2's hashes against the phone's test vector): exit code 0 when they match.
+            if (args.Contains("--selfcheck")) { Environment.ExitCode = Crypto.SelfCheck() ? 0 : 1; return; }
             // A fresh install first (no lock held, so the installed copy it starts can take it), then one helper at a time.
             if (Install.Here(args)) return;
             bool created = false;
             Mutex mutex = null;
-            // The copy that just installed this one may still be closing: wait for it a moment.
-            for (int i = 0; i < 50 && !created; i++)
+            // The copy that just installed this one may still be closing: wait for it a moment. Opened any other way (the
+            // Start menu, a double-click) while a helper already runs, this copy asks that one to say where it is, and ends.
+            int tries = args.Contains("--installed") ? 50 : 1;
+            for (int i = 0; i < tries && !created; i++)
             {
                 if (mutex != null) mutex.Dispose();
                 mutex = new Mutex(true, "Global\\PocketXrPcHelper", out created);
-                if (!created) Thread.Sleep(100);
+                if (!created && i + 1 < tries) Thread.Sleep(100);
             }
             using (mutex)
             {
-                if (!created) return;
+                if (!created) { AlreadyRunning.Tell(); return; }
+                Install.AddToStartMenu();
                 // Installed just now: it starts with Windows from here on (the menu can turn that off).
                 if (args.Contains("--installed")) Install.SetStartWithWindows(true);
                 Log.Line("started from " + Application.ExecutablePath + (Install.StartsWithWindows ? ", starts with Windows" : ""));
+                Log.Line("protocol v2 self check: " + (Crypto.SelfCheck() ? "ok" : "FAILED"));
                 Application.EnableVisualStyles();
                 Application.Run(new Tray());
             }
+        }
+    }
+
+    /// <summary>A second copy, opened while a helper runs, asks the running one to show where it is (a tray balloon).</summary>
+    static class AlreadyRunning
+    {
+        const string EventName = "Local\\PocketXrPcHelperShow";
+
+        public static void Tell()
+        {
+            try { using (var e = EventWaitHandle.OpenExisting(EventName)) e.Set(); }
+            catch (Exception e) { Log.Line("already running, could not tell it: " + e.Message); }
+        }
+
+        /** Runs show on the tray's own thread each time another copy is opened. */
+        public static void Listen(SynchronizationContext ui, Action show)
+        {
+            var signal = new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
+            new Thread(() => { while (signal.WaitOne()) ui.Post(_ => show(), null); }) { IsBackground = true, Name = "show" }.Start();
         }
     }
 
@@ -119,6 +152,36 @@ namespace PocketXr
             {
                 Log.Line("install: " + e.Message);
                 return false;
+            }
+        }
+
+        /** The Start menu entry, so Windows search finds the helper. Made when it is missing; left alone after that. */
+        public static readonly string StartMenuLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), RunName + ".lnk");
+
+        public static void AddToStartMenu()
+        {
+            if (File.Exists(StartMenuLink)) return;
+            object shell = null, link = null;
+            try
+            {
+                var flags = System.Reflection.BindingFlags.InvokeMethod;
+                var set = System.Reflection.BindingFlags.SetProperty;
+                Type type = Type.GetTypeFromProgID("WScript.Shell");
+                shell = Activator.CreateInstance(type);
+                link = type.InvokeMember("CreateShortcut", flags, null, shell, new object[] { StartMenuLink });
+                Type lt = link.GetType();
+                lt.InvokeMember("TargetPath", set, null, link, new object[] { Exe });
+                lt.InvokeMember("WorkingDirectory", set, null, link, new object[] { Dir });
+                lt.InvokeMember("IconLocation", set, null, link, new object[] { Exe + ",0" });
+                lt.InvokeMember("Description", set, null, link, new object[] { "Lets Pocket XR start SteamVR and PC screens from your phone" });
+                lt.InvokeMember("Save", flags, null, link, null);
+                Log.Line("added to the Start menu: " + StartMenuLink);
+            }
+            catch (Exception e) { Log.Line("start menu: " + e.Message); }
+            finally
+            {
+                if (link != null) System.Runtime.InteropServices.Marshal.ReleaseComObject(link);
+                if (shell != null) System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
             }
         }
 
@@ -253,6 +316,71 @@ namespace PocketXr
                 }
                 catch { }
             }
+        }
+    }
+
+    /**
+     * ALVR's files that Windows refuses to load. With Smart App Control on, or a workplace's own rules, Windows blocks files
+     * it doesn't know that carry no signature. SteamVR then can't load ALVR (error 4551) and only says no headset was found,
+     * so the phone waited with no reason (a tester's report, 24 Dec 2026). Each file is mapped the way loading it would, without
+     * running any of it, and Windows' answer is read.
+     */
+    static class Blocked
+    {
+        /** Windows' "an Application Control policy has blocked this file". */
+        const int PolicyViolation = 4551;
+        const uint DontResolveDllReferences = 1;
+        /** FFmpeg parts that come with ALVR but its SteamVR driver doesn't load. */
+        static readonly string[] NotNeeded = { "avformat-", "avdevice-", "avfilter-" };
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr LoadLibraryEx(string file, IntPtr reserved, uint flags);
+        [DllImport("kernel32.dll")]
+        static extern bool FreeLibrary(IntPtr module);
+
+        static volatile string[] names = new string[0];
+        static int checking;
+
+        /** The blocked files' names from the last check; empty when nothing is blocked. */
+        public static string[] Names { get { return names; } }
+
+        /** Told on another thread when files turn out to be blocked. */
+        public static Action<string[]> Found;
+
+        /** Checks away from the phone's request: Windows may ask Microsoft about each file, which takes a while. */
+        public static void CheckSoon(string alvrDir)
+        {
+            if (alvrDir == null || Interlocked.Exchange(ref checking, 1) == 1) return;
+            // The last answer may be out of date: the phone isn't told of a block until this check finds one.
+            names = new string[0];
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    var now = Check(Path.Combine(alvrDir, "bin", "win64"));
+                    names = now;
+                    if (now.Length == 0) return;
+                    Log.Line("Windows blocks ALVR's files: " + string.Join(", ", now));
+                    if (Found != null) Found(now);
+                }
+                catch (Exception e) { Log.Line("blocked files: " + e.Message); }
+                finally { Interlocked.Exchange(ref checking, 0); }
+            });
+        }
+
+        public static string[] Check(string folder)
+        {
+            var found = new List<string>();
+            if (!Directory.Exists(folder)) return found.ToArray();
+            foreach (var file in Directory.GetFiles(folder, "*.dll").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            {
+                string name = Path.GetFileName(file);
+                if (NotNeeded.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase))) continue;
+                IntPtr module = LoadLibraryEx(file, IntPtr.Zero, DontResolveDllReferences);
+                if (module != IntPtr.Zero) FreeLibrary(module);
+                else if (Marshal.GetLastWin32Error() == PolicyViolation) found.Add(name);
+            }
+            return found.ToArray();
         }
     }
 
@@ -561,6 +689,7 @@ namespace PocketXr
             string steamDir = SteamExe == null ? null : Path.GetDirectoryName(SteamExe);
             if (steamDir != null) Streamer.UseOurs(steamDir);
             UnblockAlvr();
+            Blocked.CheckSoon(AlvrDir);
             StartAlvrDashboard();
             Log.Line("starting SteamVR for the phone");
             Process.Start(new ProcessStartInfo("steam://rungameid/250820") { UseShellExecute = true });
@@ -599,7 +728,7 @@ namespace PocketXr
         public static bool Known(string token)
         {
             if (string.IsNullOrEmpty(token)) return false;
-            lock (Gate) return Load().Any(p => (p["token"] as string) == token);
+            lock (Gate) return Load().Any(p => Crypto.Same(p["token"] as string ?? "", token));
         }
 
         public static string Add(string name)
@@ -616,6 +745,81 @@ namespace PocketXr
         }
 
         public static void Forget() { lock (Gate) if (File.Exists(File_)) File.Delete(File_); }
+
+        /** v2: the token whose SHA-256 hex is [id], or null. */
+        public static string ByHash(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            lock (Gate)
+            {
+                foreach (var p in Load())
+                {
+                    var t = p.ContainsKey("token") ? p["token"] as string : null;
+                    if (!string.IsNullOrEmpty(t) && Crypto.Same(Crypto.Sha256Hex(t), id.ToLowerInvariant())) return t;
+                }
+                return null;
+            }
+        }
+
+        /** v2: this phone has signed a request, so its bare token (v1) is refused from now on. */
+        public static void MarkV2(string token)
+        {
+            lock (Gate)
+            {
+                var list = Load();
+                var p = list.FirstOrDefault(x => (x["token"] as string) == token);
+                if (p == null || true.Equals(p.ContainsKey("v2") ? p["v2"] : null)) return;
+                p["v2"] = true;
+                File.WriteAllText(File_, Json.Serialize(new Dictionary<string, object> { { "phones", list } }));
+            }
+        }
+
+        public static bool IsV2(string token)
+        {
+            if (string.IsNullOrEmpty(token)) return false;
+            lock (Gate) return Load().Any(p => (p["token"] as string) == token && p.ContainsKey("v2") && true.Equals(p["v2"]));
+        }
+    }
+
+    /// <summary>Protocol v2's hashes, the same as the phone's (PcVrHelper.tokenId, PcVrHelper.sign).</summary>
+    static class Crypto
+    {
+        public static string Hex(byte[] b) { var sb = new StringBuilder(b.Length * 2); foreach (var x in b) sb.Append(x.ToString("x2")); return sb.ToString(); }
+
+        public static string Sha256Hex(string text)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create()) return Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(text)));
+        }
+
+        public static string Sign(string token, string nonce, string body)
+        {
+            using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(token)))
+                return Hex(mac.ComputeHash(Encoding.UTF8.GetBytes(nonce + "\n" + body)));
+        }
+
+        public static string Nonce()
+        {
+            var b = new byte[16];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(b);
+            return Hex(b);
+        }
+
+        /** Constant time, so a wrong guess says nothing of how close it was. */
+        public static bool Same(string a, string b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            int d = 0;
+            for (int i = 0; i < a.Length; i++) d |= a[i] ^ b[i];
+            return d == 0;
+        }
+
+        /** Checked at start: the same answers as the phone's test (PcVrHelperV2Test). */
+        public static bool SelfCheck()
+        {
+            const string t = "0123456789abcdef0123456789abcdef";
+            return Sha256Hex(t) == "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9" &&
+                Sign(t, "00112233445566778899aabbccddeeff", "{\"op\":\"status\"}") == "7b5aa916a838a81cbd3415c3357c4dc0a3b964540b6dce70c7ab6ab975b092f8";
+        }
     }
 
     /**
@@ -691,7 +895,7 @@ namespace PocketXr
         public static Dictionary<string, object> Pin(string pin, string name, int port, bool virtualDisplay = false)
         {
             string user, password;
-            if (string.IsNullOrEmpty(pin)) return No("no PIN");
+            if (pin == null || pin.Length != 4 || !pin.All(c => c >= '0' && c <= '9')) return No("no PIN");
             if (!Login(out user, out password)) return No("no Apollo login saved: run Set up PC screens from the tray menu");
             string web = "https://localhost:" + (port + 1);
             var cookies = new CookieContainer();
@@ -988,6 +1192,9 @@ namespace PocketXr
             icon.ContextMenuStrip = menu;
             icon.Visible = true;
 
+            Blocked.Found = files => ui.Post(_ => icon.ShowBalloonTip(15000, "Windows is blocking PC VR",
+                "Smart App Control or your workplace's rules won't let " + files.Length + (files.Length == 1 ? " file" : " files")
+                + " of ALVR load, because they aren't signed. SteamVR will say no headset was found.", ToolTipIcon.Warning), null);
             timer.Tick += (s, e) => UpdateState();
             timer.Start();
             UpdateState();
@@ -995,6 +1202,7 @@ namespace PocketXr
             new Thread(Discovery) { IsBackground = true, Name = "discovery" }.Start();
             new Thread(Requests) { IsBackground = true, Name = "requests" }.Start();
             SoundKeeper.Start();
+            AlreadyRunning.Listen(ui, () => Balloon("Already running. Its menu is on the Pocket XR icon by the clock (under ^ if it's hidden)."));
             Log.Line("listening on port " + Port);
             Balloon(Environment.GetCommandLineArgs().Contains("--installed")
                 ? "Installed. It starts with Windows, and Pocket XR can now start SteamVR from your phone."
@@ -1008,6 +1216,7 @@ namespace PocketXr
             string s;
             if (Pc.SteamExe == null) s = "Steam is not installed";
             else if (Pc.AlvrDir == null) s = "ALVR's streamer is not set up";
+            else if (Blocked.Names.Length > 0) s = "Windows is blocking ALVR's files";
             else s = Pc.SteamVrRunning ? "SteamVR: running" : "SteamVR: off";
             state.Text = s;
         }
@@ -1033,6 +1242,9 @@ namespace PocketXr
             }
         }
 
+        const int MaxLine = 65536, MaxClients = 16, MaxPerAddress = 4;
+        readonly Dictionary<string, int> clients = new Dictionary<string, int>();
+
         void Requests()
         {
             var tcp = new TcpListener(IPAddress.Any, Port);
@@ -1042,8 +1254,53 @@ namespace PocketXr
                 TcpClient client;
                 try { client = tcp.AcceptTcpClient(); }
                 catch { continue; }
-                ThreadPool.QueueUserWorkItem(_ => Serve(client));
+                string from;
+                try { from = ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString(); }
+                catch { client.Close(); continue; }
+                // At most 16 connections at once, 4 from one address: more are closed at once.
+                lock (clients)
+                {
+                    int mine;
+                    clients.TryGetValue(from, out mine);
+                    if (clients.Values.Sum() >= MaxClients || mine >= MaxPerAddress) { client.Close(); continue; }
+                    clients[from] = mine + 1;
+                }
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { Serve(client); }
+                    finally
+                    {
+                        lock (clients)
+                        {
+                            int left;
+                            if (clients.TryGetValue(from, out left) && left > 1) clients[from] = left - 1;
+                            else clients.Remove(from);
+                        }
+                    }
+                });
             }
+        }
+
+        /** One request line, at most 64 KiB: a longer one is refused, not read on and on. */
+        static string ReadLine(StreamReader reader)
+        {
+            var line = new StringBuilder();
+            int c;
+            while ((c = reader.Read()) != -1)
+            {
+                if (c == '\n') return line.ToString().TrimEnd('\r');
+                if (line.Length >= MaxLine) throw new InvalidDataException("request too long");
+                line.Append((char)c);
+            }
+            return line.Length > 0 ? line.ToString() : null;
+        }
+
+        /** The phone's name as a dialog shows it: no control characters, at most 48. */
+        static string PhoneName(string raw)
+        {
+            var name = new string((raw ?? "").Where(ch => !char.IsControl(ch)).ToArray()).Trim();
+            if (name.Length > 48) name = name.Substring(0, 48).Trim();
+            return name.Length > 0 ? name : "A phone";
         }
 
         void Serve(TcpClient client)
@@ -1056,7 +1313,19 @@ namespace PocketXr
                     var stream = client.GetStream();
                     var reader = new StreamReader(stream);
                     var writer = new StreamWriter(stream) { AutoFlush = true };
-                    var request = (Dictionary<string, object>)json.DeserializeObject(reader.ReadLine() ?? "{}");
+                    var request = (Dictionary<string, object>)json.DeserializeObject(ReadLine(reader) ?? "{}");
+                    if (Text(request, "op") == "hello")
+                    {
+                        writer.WriteLine(json.Serialize(Signed(reader, writer)));
+                        return;
+                    }
+                    // v1: a phone that has signed before never sends its bare token, so this is someone else's copy.
+                    if (Phones.IsV2(Text(request, "token")))
+                    {
+                        Log.Line("tcp: a bare token from a phone that uses v2: refused");
+                        writer.WriteLine(json.Serialize(new Dictionary<string, object> { { "ok", false }, { "why", "update Pocket XR" } }));
+                        return;
+                    }
                     writer.WriteLine(json.Serialize(Answer(request)));
                 }
                 catch (Exception e) { Log.Line("tcp: " + e.Message); }
@@ -1065,10 +1334,32 @@ namespace PocketXr
 
         static string Text(Dictionary<string, object> r, string key) { object v; return r.TryGetValue(key, out v) ? v as string : null; }
 
+        /** Protocol v2: a nonce out, then one signed request in (see the top of this file). */
+        Dictionary<string, object> Signed(StreamReader reader, StreamWriter writer)
+        {
+            var notPaired = new Dictionary<string, object> { { "ok", false }, { "why", "not paired" } };
+            string nonce = Crypto.Nonce();
+            writer.WriteLine(json.Serialize(new Dictionary<string, object> { { "ok", true }, { "v", 2 }, { "nonce", nonce } }));
+            var env = json.DeserializeObject(ReadLine(reader) ?? "{}") as Dictionary<string, object>;
+            if (env == null) return notPaired;
+            string body = Text(env, "body"), auth = Text(env, "auth");
+            string token = Phones.ByHash(Text(env, "id"));
+            if (token == null || body == null || auth == null || !Crypto.Same(Crypto.Sign(token, nonce, body), auth.ToLowerInvariant()))
+            {
+                Log.Line("tcp: a v2 request that does not check out: refused");
+                return notPaired;
+            }
+            var request = json.DeserializeObject(body) as Dictionary<string, object>;
+            if (request == null) return notPaired;
+            Phones.MarkV2(token);
+            request["token"] = token;
+            return Answer(request);
+        }
+
         Dictionary<string, object> Answer(Dictionary<string, object> request)
         {
             string op = Text(request, "op");
-            if (op == "pair") return Pair(Text(request, "phone") ?? "A phone");
+            if (op == "pair") return Pair(PhoneName(Text(request, "phone")));
             if (!Phones.Known(Text(request, "token"))) return new Dictionary<string, object> { { "ok", false }, { "why", "not paired" } };
             // PC screens.
             if (op == "apollo-pin")
@@ -1077,9 +1368,9 @@ namespace PocketXr
                 int p = request.TryGetValue("port", out port) ? Convert.ToInt32(port) : 47989;
                 object vd;
                 bool wantsVirtual = request.TryGetValue("virtual", out vd) && true.Equals(vd);
-                return Apollo.Pin(Text(request, "pin"), Text(request, "name") ?? "Pocket XR", p, wantsVirtual);
+                return Apollo.Pin(Text(request, "pin"), PhoneName(Text(request, "name") ?? "Pocket XR"), p, wantsVirtual);
             }
-            if (op == "screens-setup") return ScreensSetup(Text(request, "phone") ?? "A phone");
+            if (op == "screens-setup") return ScreensSetup(PhoneName(Text(request, "phone")));
             bool steam = Pc.SteamExe != null;
             bool alvr = Streamer.Installed || Streamer.Matches(Pc.AlvrDir);
             if (op == "idr")
@@ -1101,13 +1392,16 @@ namespace PocketXr
             }
             return new Dictionary<string, object> {
                 { "ok", true }, { "pc", Environment.MachineName }, { "steam", steam }, { "alvr", alvr }, { "steamvr", Pc.SteamVrState },
+                { "blocked", Blocked.Names.Length > 0 },
             };
         }
 
         /// <summary>PC screens: asks the PC's user, then runs the setup (Windows then asks for admin rights).</summary>
         Dictionary<string, object> ScreensSetup(string phone)
         {
-            lock (pairGate)
+            // One question at a time: another ask while one is open is refused, not queued.
+            if (!Monitor.TryEnter(pairGate)) return new Dictionary<string, object> { { "ok", false }, { "why", "the PC is already asking" } };
+            try
             {
                 var done = new ManualResetEvent(false);
                 bool yes = false;
@@ -1124,12 +1418,14 @@ namespace PocketXr
                 PcScreens.RunSetup();
                 return new Dictionary<string, object> { { "ok", true } };
             }
+            finally { Monitor.Exit(pairGate); }
         }
 
         /// <summary>Asks the PC's user once, on the tray's thread; one question at a time.</summary>
         Dictionary<string, object> Pair(string phone)
         {
-            lock (pairGate)
+            if (!Monitor.TryEnter(pairGate)) return new Dictionary<string, object> { { "ok", false }, { "why", "the PC is already asking" } };
+            try
             {
                 var done = new ManualResetEvent(false);
                 bool allowed = false;
@@ -1153,6 +1449,7 @@ namespace PocketXr
                 ui.Post(_ => Balloon(phone + " can now start SteamVR on this PC."), null);
                 return new Dictionary<string, object> { { "ok", true }, { "token", token }, { "pc", Environment.MachineName } };
             }
+            finally { Monitor.Exit(pairGate); }
         }
     }
 }

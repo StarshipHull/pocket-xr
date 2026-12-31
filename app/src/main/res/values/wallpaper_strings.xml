@@ -9,6 +9,9 @@
     <string name="wallpaper_aurora">Aurora</string>
     <string name="wallpaper_studio">Studio</string>
     <string name="wallpaper_ringed_planet">Ringed planet</string>
+    <string name="wallpaper_cloud_sea">Above the clouds</string>
+    <string name="wallpaper_moonlit_sea">Moonlit sea</string>
+    <string name="wallpaper_silk">Silk</string>
     <string name="wallpaper_picture">Your picture</string>
     <string name="wallpaper_brightness">Brightness: %1$d %%</string>
     <string name="wallpaper_picture_width">Picture width: %1$d°</string>
@@ -26,4 +29,6 @@
     <string name="wallpaper_darken_help">On glasses that can, the lenses go dark so the scene covers the room. Off, you see the room through it.</string>
     <string name="wallpaper_motion">Motion</string>
     <string name="wallpaper_motion_help">The aurora, stars, clouds and dust move slowly. Off, the scene holds still.</string>
+    <string name="wallpaper_motion_held">This scene is too heavy for your phone, so it holds still to keep your windows smooth. Turn Motion off and on to try again.</string>
+    <string name="space_wallpaper_making">Finishing the wallpaper: %1$d %%</string>
 </resources>

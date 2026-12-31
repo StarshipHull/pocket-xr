@@ -64,6 +64,7 @@
     <string name="space_task_bluetooth_access">Bluetooth 存取權</string>
     <string name="space_fit_video_on">影片填滿：16:9，手機版面配置</string>
     <string name="space_fit_video_off">影片填滿已關閉</string>
+    <string name="space_fit_video_back_hint">影片填滿會讓播放器維持全螢幕。再按一次影片填滿即可結束。</string>
     <string name="space_lock_screens_on">鎖定螢幕已開啟</string>
     <string name="space_shape">形狀 %1$s</string>
     <string name="space_pick_app_for">為 %1$s 選擇應用程式</string>
@@ -143,8 +144,7 @@
     <string name="pad_games">遊戲</string>
     <string name="pad_glasses">眼鏡</string>
     <string name="pad_developer">開發人員</string>
-    <string name="pad_label_on">%1$s：開啟</string>
-    <string name="pad_label_off">%1$s：關閉</string>
+    <string name="pad_space_open">空間已開啟</string>
     <string name="pad_label_value">%1$s：%2$s</string>
     <string name="pad_shape_of">%1$s 的形狀</string>
     <string name="pad_side_by_side_in">%1$s 中的左右並排 3D</string>
@@ -245,6 +245,8 @@
     <string name="pad_new_windows_curve_percent">新視窗曲度：%1$d %%</string>
     <string name="pad_new_windows_size">新視窗大小：%1$d %%</string>
     <string name="pad_new_windows_distance">新視窗距離：%1$s 公尺</string>
+    <string name="pad_immersive_flat">沉浸時使用平面螢幕</string>
+    <string name="pad_immersive_flat_subtitle">沉浸以平面開啟，不再彎曲</string>
     <string name="pad_smaller">更小</string>
     <string name="pad_bigger">更大</string>
     <string name="pad_curve_flat">平面</string>
@@ -551,7 +553,7 @@
     </plurals>
     <string name="hands_could_not_save">無法儲存模型</string>
     <string name="hands_download_failed">下載失敗：%1$s</string>
-    <string name="hands_no_camera">這副眼鏡沒有可用於手部追蹤的相機 (XREAL Aura 有)。觸控板和空間滑鼠可照常使用。</string>
+    <string name="hands_no_camera">這副眼鏡沒有可用於手部追蹤的相機 (XREAL Aura、裝上 XREAL Eye 的 XREAL One，以及 VITURE Luma Pro、Luma Ultra 和 Beast 有，Phantom Beast 沒有)。觸控板和空間滑鼠可照常使用。</string>
     <string name="hands_needs_camera_permission">相機權限 (Android 要求先取得此權限，才能授予 USB 相機存取權)</string>
     <string name="hands_needs_usb_access">%1$s 的 USB 存取權</string>
     <string name="hands_needs_model">下載 MediaPipe 手部模型 (約 7.5 MB，只需一次)</string>
@@ -594,7 +596,6 @@
     <string name="home_spatial_reset_done">空間視窗設定已恢復為 Pocket XR 的預設值。</string>
     <string name="home_display_number">顯示器 %1$d</string>
     <string name="home_display_went_away">眼鏡顯示器已中斷連線。</string>
-    <string name="home_glasses_report_saved">眼鏡報告已儲存：%1$s</string>
     <string name="home_glasses_report_not_saved">已產生眼鏡報告 (未儲存)</string>
     <string name="home_keep_phone_app_open">請讓手機上的應用程式保持開啟，才能使用眼鏡。</string>
     <string name="home_basic_surface_failed">%1$s 基本畫面也失敗了：%2$s</string>
@@ -683,6 +684,16 @@
     <string name="home_screen_size_help" formatted="false">請設為與眼鏡本身的「顯示大小」(眼鏡選單中) 相同。如要完整視野，請在眼鏡和這裡都將顯示大小設為 100 %；130 % 比眼鏡面板更寬，邊緣會被裁切。只要「眼鏡畫面校正」開啟，就會從眼鏡本身的記錄讀取 3D 大小。</string>
     <string name="home_readability">易讀模式</string>
     <string name="home_readability_help">所有視窗中的文字更大（大三分之一），適用於 1080p 眼鏡。視窗大小不變；關閉後每個視窗恢復原狀。</string>
+    <string name="home_ai_3d">AI 3D（實驗性）</string>
+    <string name="home_ai_3d_help">讓你正在使用的視窗中的平面圖片和影片有立體感。請先開啟下方的 3D 和眼鏡本身的 3D 模式。它對手機負荷較大，手機可能發熱，耗電也會更快。已經是左右格式 3D 的視窗和電腦螢幕不會使用。只想在一個視窗中開啟時，請使用視窗上方的 AI 按鈕或選單。</string>
+    <string name="pad_ai_3d_in">%1$s 中的 AI 3D（實驗性）</string>
+    <string name="pad_ai_3d_subtitle">讓平面圖片和影片有立體感。手機負荷較大，可能發熱。</string>
+    <string name="space_ai_3d_on">AI 3D 已開啟（實驗性）</string>
+    <string name="space_ai_3d_off">AI 3D 已關閉</string>
+    <string name="space_ai_3d_needs_3d">AI 3D：眼鏡需要處於 3D 模式才能看到立體感</string>
+    <string name="home_ai_3d_strength">AI 3D 深度：%1$d / %2$d</string>
+    <string name="home_ai_3d_graphics">在圖形晶片上執行</string>
+    <string name="home_ai_3d_processor">在處理器上執行</string>
     <string name="home_stereo">3D：視窗呈現真實深度</string>
     <string name="home_stereo_help">開啟：每隻眼睛看到各自的畫面，視窗會位於各自的距離。關閉：兩眼看到相同的畫面，最穩定。啟動器中的 3D / 2D 按鈕也能切換。3D 眼距：%1$.0f mm</string>
     <string name="home_window_glow_percent">視窗光暈：%1$d %%</string>
@@ -729,6 +740,7 @@
     <string name="home_logs_not_zipped">無法彙整記錄：%1$s</string>
     <string name="home_logs_not_attached">無法附加記錄：%1$s</string>
     <string name="home_logs_no_email_app">找不到電子郵件應用程式。記錄已儲存為 %1$s。</string>
+    <string name="home_logs_which_email_app">選擇用來傳送記錄的電子郵件應用程式</string>
     <string name="home_backup_cannot_open">無法開啟檔案</string>
     <string name="home_backup_not_settings_file">這不是 Pocket XR 設定檔。</string>
     <string name="home_backup_newer_file">這個檔案來自較新版本的 Pocket XR。請先更新 Pocket XR。</string>
@@ -760,6 +772,8 @@
     <string name="sys_pcvr_no_steam_line">請在電腦上安裝 Steam 和 SteamVR，然後再試一次。</string>
     <string name="sys_pcvr_no_alvr_title">%1$s 上尚未設定 ALVR</string>
     <string name="sys_pcvr_no_alvr_line">請在電腦上安裝 ALVR streamer，並開啟一次。</string>
+    <string name="sys_pcvr_blocked_title">%1$s 上的 Windows 封鎖了 PC VR</string>
+    <string name="sys_pcvr_blocked_line">ALVR 的檔案沒有簽章，因此 Smart App Control 不允許載入。</string>
     <string name="sys_pcvr_starting_steamvr_on">正在 %1$s 上啟動 SteamVR</string>
     <string name="sys_pcvr_connecting_steamvr">正在連線到 SteamVR</string>
     <string name="sys_pcvr_no_helper_line">請在電腦上啟動 SteamVR，或執行 Pocket XR 電腦小幫手。</string>
@@ -835,7 +849,8 @@
     <string name="core_settings_home">開啟設定</string>
     <string name="core_settings_home_hint">前往「連接的裝置」&gt;「Samsung DeX」並開啟，然後再回到這裡。</string>
     <string name="core_mirror_message_other">眼鏡處於鏡像模式，所以應用程式無法在眼鏡上開啟。手機需要把螢幕延伸到眼鏡上，而不是複製：步驟在下方。</string>
-    <string name="core_mirror_only_no_dex">這支手機只能把螢幕鏡像到眼鏡上。即使透過 Shizuku，Android 也不允許任何應用程式在眼鏡上開啟。Pocket XR 需要 Samsung DeX，或能把螢幕延伸到眼鏡上的手機。</string>
+    <string name="mirror_only_title">Pocket XR 無法在這副眼鏡上開啟</string>
+    <string name="core_mirror_only_no_dex">這支手機只能把螢幕鏡像到眼鏡上。即使使用 Pocket XR 小幫手，Android 也不允許任何應用程式在眼鏡上開啟。Pocket XR 需要 Samsung DeX，或能把螢幕延伸到眼鏡上的手機。</string>
     <string name="core_settings_developer">開啟開發人員選項</string>
     <string name="core_settings_developer_hint">在開發人員選項中，開啟 \"Force desktop mode\", \"Enable freeform windows\", \"Force activities to be resizable\"，如果看到 \"Enable desktop experience features\" 也一併開啟。然後重新啟動手機並連接眼鏡。你的手機上的名稱可能略有不同。</string>
     <string name="core_settings_home_other_hint">尋找外接顯示器或桌面模式設定，把眼鏡從鏡像改為延伸。如果沒有，請開啟開發人員選項，使用那裡提到的開關。</string>
@@ -1070,6 +1085,11 @@
     <string name="spatial_head_searching">正在尋找眼鏡的 USB 網路。</string>
     <string name="spatial_head_no_network">沒有連到眼鏡的 USB 網路。Android 列出：%1$s。%2$s 可能沒有啟用眼鏡的 NCM 或 ECM 介面。</string>
     <string name="spatial_head_no_networks">沒有網路</string>
+    <string name="spatial_head_one_no_network">眼鏡的 USB 網路已關閉。頭部追蹤要透過它傳輸，所以視窗暫時會隨頭部轉動。</string>
+    <string name="spatial_head_one_net_access">Android 詢問時請允許 USB 存取，這樣 Pocket XR 才能開啟它。如果 Android 沒有詢問，請拔下眼鏡再重新插上。</string>
+    <string name="spatial_head_one_net_already_on">眼鏡顯示網路已開啟，但手機看不到它。請拔下眼鏡再重新插上。</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR 已要求眼鏡開啟網路，但網路沒有出現。請拔下眼鏡再重新插上。</string>
+    <string name="spatial_head_one_net_failed">Pocket XR 無法要求眼鏡開啟網路。請拔下眼鏡再重新插上。</string>
     <string name="spatial_head_hid_glasses">這副眼鏡 (USB %1$04X:%2$04X) 跟 XREAL 的 Air 系列一樣，透過 USB HID 傳送頭部追蹤資料，而不是透過 USB 網路。Pocket XR 只在 Air、Air 2、Air 2 Pro 和 Air 2 Ultra 上透過 HID 讀取，所以這副眼鏡目前還無法使用頭部追蹤；空間會保持跟隨頭部。USB 介面：%3$s。</string>
     <string name="spatial_head_none_listed">未列出任何介面</string>
     <string name="spatial_head_viture_beast_off">VITURE Beast (USB %1$04X:%2$04X) 的 VITURE 頭部追蹤已關閉，所以空間會留在你面前，跟著頭部轉動。請在頭部追蹤畫面中開啟 VITURE 頭部追蹤，即可環顧空間。</string>
@@ -1100,6 +1120,7 @@
     <string name="spatial_depth_glasses_menu">請先在眼鏡選單中開啟 3D</string>
     <string name="spatial_depth_glasses_button">請在眼鏡上切換 2D 和 3D</string>
     <string name="spatial_steady_turn_on_6dof">Steady 模式使用 6DoF：請在眼鏡選單的「空間顯示」(Spatial Display) 中開啟 6DoF，移動時螢幕就會固定不動</string>
+    <string name="spatial_glasses_hold_on">眼鏡的錨定模式讓視窗保持不動。再按一次眼鏡按鈕即可讓視窗環繞在你周圍</string>
     <string name="spatial_steady_not_kept">Steady 模式已關閉：這副眼鏡在開啟 Ultrawide 時會重新啟動，回來時沒有 Ultrawide</string>
     <string name="spatial_steady_turn_off_6dof">Steady 模式已關閉：請在眼鏡選單中再次關閉 6DoF，並使用跟隨模式且關閉穩定器</string>
     <string name="spatial_lock_label">鎖定螢幕</string>
@@ -1107,8 +1128,6 @@
     <string name="spatial_lock_short_on">已鎖定</string>
     <string name="spatial_lock_notice">螢幕已鎖定。可從「鎖定」按鈕或選單解鎖。</string>
     <string name="spatial_lock_subtitle">視窗會固定在原位。點擊、捲動和輸入仍可正常使用。</string>
-    <string name="spatial_lock_row_on">鎖定螢幕：開啟</string>
-    <string name="spatial_lock_row_off">鎖定螢幕：關閉</string>
     <string name="spatial_lock_description_on">鎖定螢幕已開啟。視窗無法移動或調整大小。輕觸即可解鎖。</string>
     <string name="spatial_lock_description_off">鎖定螢幕已關閉。輕觸即可將所有視窗鎖定在原位。</string>
     <string name="spatial_level_not_a_number">讀數不是數字</string>
@@ -1170,6 +1189,7 @@
     <string name="spatial_card_close_window">關閉視窗</string>
     <string name="spatial_wide_view">寬螢幕檢視</string>
     <string name="spatial_wide_view_tip">寬螢幕檢視會為這個應用程式提供橫向畫面。部分應用程式的版面可能不太理想，再輕觸一次即可關閉。</string>
+    <string name="spatial_stale_density_hint">如果文字大小不對，請按此視窗上方的圓形箭頭重新啟動應用程式。</string>
     <string name="spatial_wide_view_cannot_disable">這個應用程式只能以橫向執行，所以寬螢幕檢視會保持開啟。</string>
     <string name="spatial_fix_open_shizuku">開啟 Shizuku</string>
     <string name="spatial_fix_allow_shizuku">在 Shizuku 中允許 Pocket XR</string>
@@ -1180,7 +1200,7 @@
     <string name="spatial_flat_no_permission_reason">Shizuku 正在執行，但尚未允許 Pocket XR。請在手機上的 Shizuku 提示中允許。</string>
     <string name="spatial_flat_not_installed">平面模式：尚未安裝 Shizuku</string>
     <string name="spatial_flat_not_installed_reason">應用程式面板需要從 Google Play 安裝 Shizuku，並透過無線偵錯啟動。</string>
-    <string name="spatial_sbs_on_notice">左右並排 3D：每隻眼睛各看一半</string>
+    <string name="spatial_sbs_on_notice">左右並排 3D：僅適用於分成左右兩半的影片</string>
     <string name="spatial_sbs_mono_notice">左右並排 3D：請將眼鏡切換為 3D 才能看到深度</string>
     <string name="spatial_sbs_switching_notice">左右並排 3D：正在將眼鏡切換為 3D</string>
     <string name="spatial_sbs_off_notice">左右並排 3D 已關閉</string>

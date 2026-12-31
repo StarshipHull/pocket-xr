@@ -66,6 +66,7 @@
     <string name="space_task_bluetooth_access">Bluetooth-Zugriff</string>
     <string name="space_fit_video_on">Video anpassen: 16:9, Handy-Layout</string>
     <string name="space_fit_video_off">Video anpassen aus</string>
+    <string name="space_fit_video_back_hint">„Video anpassen“ hält den Player im Vollbild. Drücke „Video anpassen“ erneut, um es zu beenden.</string>
     <string name="space_lock_screens_on">Fenster fixieren ist an</string>
     <string name="space_shape">Format %1$s</string>
     <string name="space_pick_app_for">App für %1$s wählen</string>
@@ -147,8 +148,7 @@
     <string name="pad_games">Spiele</string>
     <string name="pad_glasses">Brille</string>
     <string name="pad_developer">Entwickler</string>
-    <string name="pad_label_on">%1$s: AN</string>
-    <string name="pad_label_off">%1$s: AUS</string>
+    <string name="pad_space_open">Space geöffnet</string>
     <string name="pad_label_value">%1$s: %2$s</string>
     <string name="pad_shape_of">Format von %1$s</string>
     <string name="pad_side_by_side_in">Side-by-Side-3D in %1$s</string>
@@ -252,6 +252,8 @@
     <string name="pad_new_windows_curve_percent">Krümmung neuer Fenster: %1$d %%</string>
     <string name="pad_new_windows_size">Größe neuer Fenster: %1$d %%</string>
     <string name="pad_new_windows_distance">Abstand neuer Fenster: %1$s m</string>
+    <string name="pad_immersive_flat">Flacher Bildschirm in Immersiv</string>
+    <string name="pad_immersive_flat_subtitle">Immersiv öffnet flach statt gekrümmt</string>
     <string name="pad_smaller">Kleiner</string>
     <string name="pad_bigger">Größer</string>
     <string name="pad_curve_flat">Flach</string>
@@ -560,7 +562,7 @@
     </plurals>
     <string name="hands_could_not_save">Modell konnte nicht gespeichert werden</string>
     <string name="hands_download_failed">Download fehlgeschlagen: %1$s</string>
-    <string name="hands_no_camera">Diese Brille hat keine Kamera für Hand-Tracking (die XREAL Aura hat eine). Trackpad und Raummaus funktionieren wie gewohnt.</string>
+    <string name="hands_no_camera">Diese Brille hat keine Kamera für Hand-Tracking (die XREAL Aura hat eine, ebenso eine XREAL One mit XREAL Eye und die VITURE Luma Pro, Luma Ultra und Beast, aber nicht die Phantom Beast). Trackpad und Raummaus funktionieren wie gewohnt.</string>
     <string name="hands_needs_camera_permission">Kameraberechtigung (Android verlangt sie, bevor es eine USB-Kamera freigibt)</string>
     <string name="hands_needs_usb_access">USB-Zugriff auf %1$s</string>
     <string name="hands_needs_model">Das MediaPipe-Handmodell laden (etwa 7,5 MB, einmalig)</string>
@@ -603,7 +605,6 @@
     <string name="home_spatial_reset_done">Einstellungen für Räumliche Fenster sind wieder auf Pocket XR-Standard.</string>
     <string name="home_display_number">Display %1$d</string>
     <string name="home_display_went_away">Das Brillendisplay ist weg.</string>
-    <string name="home_glasses_report_saved">Brillenbericht gespeichert: %1$s</string>
     <string name="home_glasses_report_not_saved">Brillenbericht erstellt (nicht gespeichert)</string>
     <string name="home_keep_phone_app_open">Lass die App auf dem Handy offen, um die Brille zu nutzen.</string>
     <string name="home_basic_surface_failed">%1$s Die einfache Oberfläche ist auch fehlgeschlagen: %2$s</string>
@@ -692,6 +693,16 @@
     <string name="home_screen_size_help" formatted="false">Stell diese Werte auf die Display size der Brille (in ihrem Menü). Für die volle Ansicht stell Display size auf der Brille und hier auf 100 %; 130 % ist breiter als ihre Panels und schneidet die Ränder ab. Die 3D-Größe wird aus dem eigenen Log der Brille gelesen, sobald Brillen-Warp es eingeschaltet hat.</string>
     <string name="home_readability">Lesbarkeit</string>
     <string name="home_readability_help">Größere Schrift in jedem Fenster (ein Drittel größer), für 1080p-Brillen. Die Fenster behalten ihre Größe; ausgeschaltet ist jedes Fenster wieder wie vorher.</string>
+    <string name="home_ai_3d">KI-3D (experimentell)</string>
+    <string name="home_ai_3d_help">Gibt flachen Bildern und Videos in dem Fenster, das du gerade nutzt, räumliche Tiefe. Schalte zuerst unten 3D und den 3D-Modus der Brille ein. Das fordert das Handy stark, es kann warm werden und der Akku ist schneller leer. Nicht für Fenster, die schon in Side-by-Side-3D sind, und nicht für PC-Bildschirme. Nur für ein Fenster: mit der AI-Taste über dem Fenster oder im Menü.</string>
+    <string name="pad_ai_3d_in">KI-3D in %1$s (experimentell)</string>
+    <string name="pad_ai_3d_subtitle">Gibt flachen Bildern und Videos Tiefe. Das Handy arbeitet stark und kann warm werden.</string>
+    <string name="space_ai_3d_on">KI-3D an (experimentell)</string>
+    <string name="space_ai_3d_off">KI-3D aus</string>
+    <string name="space_ai_3d_needs_3d">KI-3D: Für Tiefe muss die Brille im 3D-Modus sein</string>
+    <string name="home_ai_3d_strength">KI-3D-Tiefe: %1$d von %2$d</string>
+    <string name="home_ai_3d_graphics">Auf dem Grafikchip ausführen</string>
+    <string name="home_ai_3d_processor">Auf dem Prozessor ausführen</string>
     <string name="home_stereo">3D: Fenster in echter Tiefe</string>
     <string name="home_stereo_help">An: jedes Auge bekommt sein eigenes Bild, so stehen Fenster in ihrem Abstand. Aus: dasselbe Bild für beide Augen, am ruhigsten. Die Taste 3D / 2D im Launcher schaltet es auch um. Augenabstand für 3D: %1$.0f mm</string>
     <string name="home_window_glow_percent">Fensterleuchten: %1$d %%</string>
@@ -739,6 +750,7 @@
     <string name="home_logs_not_zipped">Logs konnten nicht zusammengestellt werden: %1$s</string>
     <string name="home_logs_not_attached">Logs konnten nicht angehängt werden: %1$s</string>
     <string name="home_logs_no_email_app">Keine E-Mail-App gefunden. Die Logs sind als %1$s gespeichert.</string>
+    <string name="home_logs_which_email_app">Logs per E-Mail senden mit</string>
     <string name="home_backup_cannot_open">die Datei konnte nicht geöffnet werden</string>
     <string name="home_backup_not_settings_file">Das ist keine Pocket XR-Einstellungsdatei.</string>
     <string name="home_backup_newer_file">Diese Datei stammt aus einem neueren Pocket XR. Aktualisiere zuerst Pocket XR.</string>
@@ -770,6 +782,8 @@
     <string name="sys_pcvr_no_steam_line">Installiere Steam und SteamVR auf deinem PC und versuch es erneut.</string>
     <string name="sys_pcvr_no_alvr_title">ALVR ist auf %1$s nicht eingerichtet</string>
     <string name="sys_pcvr_no_alvr_line">Installiere den ALVR Streamer auf deinem PC und öffne ihn einmal.</string>
+    <string name="sys_pcvr_blocked_title">Windows blockiert PC VR auf %1$s</string>
+    <string name="sys_pcvr_blocked_line">Smart App Control lädt die Dateien von ALVR nicht, weil sie nicht signiert sind.</string>
     <string name="sys_pcvr_starting_steamvr_on">SteamVR wird auf %1$s gestartet</string>
     <string name="sys_pcvr_connecting_steamvr">Verbinde mit SteamVR</string>
     <string name="sys_pcvr_no_helper_line">Starte SteamVR auf deinem PC oder führe den Pocket XR PC-Helfer aus.</string>
@@ -845,7 +859,8 @@
     <string name="core_settings_home">Einstellungen öffnen</string>
     <string name="core_settings_home_hint">Geh zu Verbundene Geräte, Samsung DeX, schalte es ein und komm dann zurück.</string>
     <string name="core_mirror_message_other">Die Brille spiegelt den Bildschirm, daher können sich darauf keine Apps öffnen. Dein Handy muss seinen Bildschirm auf die Brille erweitern statt ihn zu kopieren: Die Schritte stehen unten.</string>
-    <string name="core_mirror_only_no_dex">Dieses Handy spiegelt seinen Bildschirm nur auf die Brille. Android lässt dort keine App öffnen, auch nicht über Shizuku. Pocket XR braucht Samsung DeX oder ein Handy, das seinen Bildschirm auf die Brille erweitern kann.</string>
+    <string name="mirror_only_title">Pocket XR kann auf dieser Brille nicht öffnen</string>
+    <string name="core_mirror_only_no_dex">Dieses Handy spiegelt seinen Bildschirm nur auf die Brille. Android lässt dort keine App öffnen, auch nicht mit dem Pocket XR-Helfer. Pocket XR braucht Samsung DeX oder ein Handy, das seinen Bildschirm auf die Brille erweitern kann.</string>
     <string name="core_settings_developer">Entwickleroptionen öffnen</string>
     <string name="core_settings_developer_hint">Schalte in den Entwickleroptionen \"Force desktop mode\", \"Enable freeform windows\", \"Force activities to be resizable\" ein, und \"Enable desktop experience features\", falls vorhanden. Starte dann das Handy neu und schließe die Brille an. Auf deinem Handy können die Namen etwas anders lauten.</string>
     <string name="core_settings_home_other_hint">Suche die Einstellungen für externe Displays oder den Desktop-Modus und stelle die Brille von Spiegeln auf Erweitern. Gibt es keine, schalte die Entwickleroptionen ein und nutze die dort genannten Schalter.</string>
@@ -1080,6 +1095,11 @@
     <string name="spatial_head_searching">Suche das USB-Netzwerk der Brille.</string>
     <string name="spatial_head_no_network">Kein USB-Netzwerk zur Brille. Android listet: %1$s. %2$s hat die NCM- oder ECM-Schnittstelle der Brille vielleicht nicht aktiviert.</string>
     <string name="spatial_head_no_networks">keine Netzwerke</string>
+    <string name="spatial_head_one_no_network">Das USB-Netzwerk der Brille ist aus. Darüber läuft das Kopf-Tracking, daher drehen sich die Fenster vorerst mit deinem Kopf.</string>
+    <string name="spatial_head_one_net_access">Erlaube den USB-Zugriff, wenn Android fragt, damit Pocket XR es einschalten kann. Fragt Android nicht, zieh die Brille ab und schließ sie wieder an.</string>
+    <string name="spatial_head_one_net_already_on">Die Brille meldet, dass es an ist, aber das Handy sieht es nicht. Zieh sie ab und schließ sie wieder an.</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR hat die Brille gebeten, es einzuschalten, aber es ist nicht erschienen. Zieh sie ab und schließ sie wieder an.</string>
+    <string name="spatial_head_one_net_failed">Pocket XR konnte die Brille nicht bitten, es einzuschalten. Zieh sie ab und schließ sie wieder an.</string>
     <string name="spatial_head_hid_glasses">Diese Brille (USB %1$04X:%2$04X) sendet das Kopf-Tracking über USB HID wie die Air-Familie von XREAL, nicht über ein USB-Netzwerk. Pocket XR liest es über HID nur bei Air, Air 2, Air 2 Pro und Air 2 Ultra, daher gibt es für diese Brille noch kein Kopf-Tracking; der Space bleibt an den Kopf gebunden. USB-Schnittstellen: %3$s.</string>
     <string name="spatial_head_none_listed">keine aufgeführt</string>
     <string name="spatial_head_viture_beast_off">Das VITURE-Kopf-Tracking ist für die VITURE Beast (USB %1$04X:%2$04X) aus, daher bleibt der Space vor dir und dreht sich mit dem Kopf. Schalte das VITURE-Kopf-Tracking im Kopf-Tracking-Bildschirm ein, um dich im Space umzusehen.</string>
@@ -1110,6 +1130,7 @@
     <string name="spatial_depth_glasses_menu">Schalte zuerst 3D im Menü deiner Brille ein</string>
     <string name="spatial_depth_glasses_button">Wechsle zwischen 2D und 3D an der Brille selbst</string>
     <string name="spatial_steady_turn_on_6dof">Steady-Modus in 6DoF: schalte 6DoF im Menü deiner Brille ein (Spatial Display), damit der Bildschirm beim Bewegen an seinem Platz bleibt</string>
+    <string name="spatial_glasses_hold_on">Der Anker-Modus deiner Brille hält die Fenster still. Drück ihren Knopf noch einmal für Fenster rundum</string>
     <string name="spatial_steady_not_kept">Steady-Modus ist aus: Diese Brille startet neu, wenn Ultrawide eingeschaltet wird, und kommt ohne Ultrawide zurück</string>
     <string name="spatial_steady_turn_off_6dof">Steady-Modus ist aus: schalte 6DoF im Menü deiner Brille wieder aus und nutze Follow mit Stabilizer aus</string>
     <string name="spatial_lock_label">Fenster fixieren</string>
@@ -1117,8 +1138,6 @@
     <string name="spatial_lock_short_on">Fixiert</string>
     <string name="spatial_lock_notice">Die Fenster sind fixiert. Löse sie mit der Taste „Fixieren“ oder im Menü.</string>
     <string name="spatial_lock_subtitle">Fenster bleiben, wo sie sind. Klicken, Scrollen und Tippen gehen weiter.</string>
-    <string name="spatial_lock_row_on">Fenster fixieren: AN</string>
-    <string name="spatial_lock_row_off">Fenster fixieren: AUS</string>
     <string name="spatial_lock_description_on">Fenster fixieren, an. Fenster lassen sich nicht verschieben oder in der Größe ändern. Zum Lösen tippen.</string>
     <string name="spatial_lock_description_off">Fenster fixieren, aus. Tippen, um jedes Fenster an seinem Platz zu fixieren.</string>
     <string name="spatial_level_not_a_number">der Messwert ist keine Zahl</string>
@@ -1180,6 +1199,7 @@
     <string name="spatial_card_close_window">Fenster schließen</string>
     <string name="spatial_wide_view">Breitbild</string>
     <string name="spatial_wide_view_tip">Breitbild gibt dieser App einen Bildschirm im Querformat. Manche Apps sehen damit nicht gut aus; tippe erneut, um es auszuschalten.</string>
+    <string name="spatial_stale_density_hint">Wenn Text die falsche Größe hat, drücke den runden Pfeil über diesem Fenster, um die App neu zu starten.</string>
     <string name="spatial_wide_view_cannot_disable">Diese App läuft nur im Querformat, daher bleibt Breitbild an.</string>
     <string name="spatial_fix_open_shizuku">Shizuku öffnen</string>
     <string name="spatial_fix_allow_shizuku">Pocket XR in Shizuku erlauben</string>
@@ -1190,7 +1210,7 @@
     <string name="spatial_flat_no_permission_reason">Shizuku läuft, hat Pocket XR aber noch nicht erlaubt. Erlaube es in der Shizuku-Abfrage auf dem Handy.</string>
     <string name="spatial_flat_not_installed">Flacher Modus: Shizuku ist nicht installiert</string>
     <string name="spatial_flat_not_installed_reason">App-Panels brauchen Shizuku aus Google Play, gestartet mit „Wireless Debugging“.</string>
-    <string name="spatial_sbs_on_notice">Side-by-Side-3D: jedes Auge sieht seine Hälfte</string>
+    <string name="spatial_sbs_on_notice">Side-by-Side-3D: nur für Videos, die in zwei Hälften geteilt sind</string>
     <string name="spatial_sbs_mono_notice">Side-by-Side-3D: schalte die Brille auf 3D, um Tiefe zu sehen</string>
     <string name="spatial_sbs_switching_notice">Side-by-Side-3D: Brille wird auf 3D umgeschaltet</string>
     <string name="spatial_sbs_off_notice">Side-by-Side-3D aus</string>
@@ -1355,4 +1375,5 @@
     <string name="home_old_addon_message">Pocket XR aus Google Play hat den Zeiger und die Handybenachrichtigungen jetzt eingebaut, die separate App Pocket XR Add-on brauchst du also nicht mehr. Deshalb zeigen die Bedienungshilfen auch einen zweiten, ausgegrauten Pocket XR-Zeiger.\n\nEntfernen öffnet ihre App-Info. Tippe dort auf Deinstallieren.</string>
     <string name="home_old_addon_remove">Entfernen</string>
     <string name="home_old_addon_not_now">Nicht jetzt</string>
+    <string name="head_taps_bridge_switch_off">Tippen kommt über die Pocket XR Glasses Bridge. Schalte dafür im Kopf-Tracking-Bildschirm „Experimentelles VITURE-Kopf-Tracking“ aus. Bis dahin schüttle den Kopf nach links und rechts, um neu zu zentrieren</string>
 </resources>

@@ -50,6 +50,10 @@ sealed interface SpaceCommand {
      */
     data object TrackpadTouched : SpaceCommand
     data class Remove(val panelId: Int) : SpaceCommand
+
+    /** Unreleased: the spatial keyboard opened or closed: the trackpad's Keyboard button, and the Menu's switch. */
+    data object ToggleKeyboard : SpaceCommand
+    data class ShowKeyboard(val open: Boolean) : SpaceCommand
     data object Recentre : SpaceCommand
     data object ClearLayout : SpaceCommand
     /** Field of view, background or pointer settings changed in SpaceStore. */
@@ -63,6 +67,9 @@ sealed interface SpaceCommand {
 
     /** 1.2.3 (issue 58): Side by side 3D on or off for the focused window's app. */
     data class SideBySide(val on: Boolean) : SpaceCommand
+
+    /** AI 3D for the focused window's app, from the Menu. */
+    data class Ai3d(val on: Boolean) : SpaceCommand
 
     /** Unreleased (discussion 303): full ([full]) or half side by side for the focused window's app. */
     data class SideBySideFormat(val full: Boolean) : SpaceCommand
@@ -184,6 +191,9 @@ object SpaceSession {
     @Volatile var newWindowSize: Int = com.hayeco.flipspaces.core.spatial.NewWindowSize.DEFAULT_PERCENT
     @Volatile var newWindowDistance: Float = com.hayeco.flipspaces.core.spatial.NewWindowSize.DEFAULT_DISTANCE_M
 
+    /** Unreleased (John Davis): Immersive's screen is flat, from the trackpad's menu; read when it opens and while it runs. */
+    @Volatile var immersiveFlat: Boolean = false
+
     /** 0.5.19: the whole Space wrapped round Mike as one cylinder, from the trackpad's menu ([com.hayeco.flipspaces.core.spatial.SpaceWrap]). */
     @Volatile var wrap: Boolean = false
 
@@ -195,6 +205,9 @@ object SpaceSession {
 
     /** 1.2.3 (issue 58): the focused window's label and whether its app shows Side by side 3D, for the trackpad's Menu. */
     @Volatile var focusedSideBySide: Pair<String, Boolean>? = null
+
+    /** The focused window's label and whether its app shows AI 3D, for the Menu; null in a build that cannot. */
+    @Volatile var focusedAi3d: Pair<String, Boolean>? = null
 
     /** Unreleased (discussion 303): the focused window's app shows full side by side. */
     @Volatile var focusedSideBySideFull: Boolean = false
@@ -293,6 +306,9 @@ object SpaceSession {
 
     /** When the camera frame behind [hands] was taken, uptime ms. */
     @Volatile var handsCapturedAtMs: Long = 0L
+
+    /** Unreleased: the hand model runs on the CPU, where sightings are slower and less even. */
+    @Volatile var handsOnCpu: Boolean = false
 
     /** The last drawn frame's aim helper, null while no Space is drawing. */
     @Volatile var aim: SpaceAim? = null

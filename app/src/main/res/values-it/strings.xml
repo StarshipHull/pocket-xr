@@ -68,6 +68,7 @@
     <string name="space_task_bluetooth_access">Accesso al Bluetooth</string>
     <string name="space_fit_video_on">Adatta video: 16:9, layout del telefono</string>
     <string name="space_fit_video_off">Adatta video disattivato</string>
+    <string name="space_fit_video_back_hint">Adatta video tiene il lettore a schermo intero. Premi di nuovo Adatta video per uscire.</string>
     <string name="space_lock_screens_on">Blocca schermi è attivo</string>
     <string name="space_shape">Forma %1$s</string>
     <string name="space_pick_app_for">Scegli un\'app per %1$s</string>
@@ -151,8 +152,7 @@
     <string name="pad_games">Giochi</string>
     <string name="pad_glasses">Occhiali</string>
     <string name="pad_developer">Sviluppatore</string>
-    <string name="pad_label_on">%1$s: ON</string>
-    <string name="pad_label_off">%1$s: OFF</string>
+    <string name="pad_space_open">Spazio aperto</string>
     <string name="pad_label_value">%1$s: %2$s</string>
     <string name="pad_shape_of">Forma di %1$s</string>
     <string name="pad_side_by_side_in">3D side by side in %1$s</string>
@@ -259,6 +259,8 @@
     <string name="pad_new_windows_curve_percent">Curvatura nuove finestre: %1$d %%</string>
     <string name="pad_new_windows_size">Dimensione delle nuove finestre: %1$d %%</string>
     <string name="pad_new_windows_distance">Distanza delle nuove finestre: %1$s m</string>
+    <string name="pad_immersive_flat">Schermo piatto in Immersivo</string>
+    <string name="pad_immersive_flat_subtitle">Immersivo si apre piatto invece che curvo</string>
     <string name="pad_smaller">Più piccole</string>
     <string name="pad_bigger">Più grandi</string>
     <string name="pad_curve_flat">Piatta</string>
@@ -569,7 +571,7 @@
     </plurals>
     <string name="hands_could_not_save">Impossibile salvare il modello</string>
     <string name="hands_download_failed">Download non riuscito: %1$s</string>
-    <string name="hands_no_camera">Questi occhiali non hanno una fotocamera per il tracciamento mani (gli XREAL Aura ce l\'hanno). Il trackpad e il Mouse spaziale funzionano come al solito.</string>
+    <string name="hands_no_camera">Questi occhiali non hanno una fotocamera per il tracciamento mani (gli XREAL Aura ce l\'hanno, come gli XREAL One con XREAL Eye e i VITURE Luma Pro, Luma Ultra e Beast, ma non i Phantom Beast). Il trackpad e il Mouse spaziale funzionano come al solito.</string>
     <string name="hands_needs_camera_permission">Autorizzazione fotocamera (Android la richiede prima di concedere una fotocamera USB)</string>
     <string name="hands_needs_usb_access">Accesso USB a %1$s</string>
     <string name="hands_needs_model">Scarica il modello delle mani MediaPipe (circa 7,5 MB, una volta sola)</string>
@@ -612,7 +614,6 @@
     <string name="home_spatial_reset_done">Le impostazioni di Finestre spaziali sono tornate ai valori predefiniti di Pocket XR.</string>
     <string name="home_display_number">Display %1$d</string>
     <string name="home_display_went_away">Il display degli occhiali è scomparso.</string>
-    <string name="home_glasses_report_saved">Rapporto occhiali salvato: %1$s</string>
     <string name="home_glasses_report_not_saved">Rapporto occhiali creato (non salvato)</string>
     <string name="home_keep_phone_app_open">Tieni aperta l\'app sul telefono per usare gli occhiali.</string>
     <string name="home_basic_surface_failed">%1$s Anche la superficie di base non è riuscita: %2$s</string>
@@ -701,6 +702,16 @@
     <string name="home_screen_size_help" formatted="false">Impostale come la Dimensione display degli occhiali (nel loro menu). Per la vista completa imposta Dimensione display al 100 % sugli occhiali e qui; 130 % è più largo dei loro pannelli e taglia i bordi. La dimensione 3D viene letta dal log degli occhiali ogni volta che Warp degli occhiali è attivo.</string>
     <string name="home_readability">Leggibilità</string>
     <string name="home_readability_help">Testo più grande in ogni finestra (un terzo in più), per occhiali 1080p. Le finestre mantengono la loro dimensione; spento, ogni finestra torna com\'era.</string>
+    <string name="home_ai_3d">3D con IA (sperimentale)</string>
+    <string name="home_ai_3d_help">Dà profondità alle immagini e ai video piatti della finestra che stai usando. Attiva prima il 3D qui sotto e la modalità 3D degli occhiali. Impegna molto il telefono, che può scaldarsi e scaricarsi più in fretta. Non si usa per le finestre già in 3D affiancato né per gli schermi del PC. Per una sola finestra, usa il pulsante AI sopra la finestra o il menu.</string>
+    <string name="pad_ai_3d_in">3D con IA in %1$s (sperimentale)</string>
+    <string name="pad_ai_3d_subtitle">Dà profondità a immagini e video piatti. Il telefono lavora molto e può scaldarsi.</string>
+    <string name="space_ai_3d_on">3D con IA attivo (sperimentale)</string>
+    <string name="space_ai_3d_off">3D con IA disattivato</string>
+    <string name="space_ai_3d_needs_3d">3D con IA: per vedere la profondità gli occhiali devono essere in 3D</string>
+    <string name="home_ai_3d_strength">Profondità del 3D con IA: %1$d di %2$d</string>
+    <string name="home_ai_3d_graphics">Esegui sul chip grafico</string>
+    <string name="home_ai_3d_processor">Esegui sul processore</string>
     <string name="home_stereo">3D: finestre a profondità reale</string>
     <string name="home_stereo_help">On: ogni occhio riceve la sua immagine, così le finestre stanno alla loro distanza. Off: la stessa immagine in entrambi gli occhi, la più stabile. Anche il pulsante 3D / 2D nel launcher lo cambia. Distanza degli occhi per il 3D: %1$.0f mm</string>
     <string name="home_window_glow_percent">Alone finestra: %1$d %%</string>
@@ -749,6 +760,7 @@
     <string name="home_logs_not_zipped">Impossibile raccogliere i log: %1$s</string>
     <string name="home_logs_not_attached">Impossibile allegare i log: %1$s</string>
     <string name="home_logs_no_email_app">Nessuna app email trovata. I log sono salvati come %1$s.</string>
+    <string name="home_logs_which_email_app">Invia i log via email con</string>
     <string name="home_backup_cannot_open">impossibile aprire il file</string>
     <string name="home_backup_not_settings_file">Questo non è un file di impostazioni di Pocket XR.</string>
     <string name="home_backup_newer_file">Questo file viene da una versione più recente di Pocket XR. Prima aggiorna Pocket XR.</string>
@@ -780,6 +792,8 @@
     <string name="sys_pcvr_no_steam_line">Installa Steam e SteamVR sul tuo PC, poi riprova.</string>
     <string name="sys_pcvr_no_alvr_title">ALVR non è configurato su %1$s</string>
     <string name="sys_pcvr_no_alvr_line">Installa lo streamer ALVR sul tuo PC e aprilo una volta.</string>
+    <string name="sys_pcvr_blocked_title">Windows blocca PC VR su %1$s</string>
+    <string name="sys_pcvr_blocked_line">Smart App Control non carica i file di ALVR perché non sono firmati.</string>
     <string name="sys_pcvr_starting_steamvr_on">Avvio di SteamVR su %1$s</string>
     <string name="sys_pcvr_connecting_steamvr">Connessione a SteamVR</string>
     <string name="sys_pcvr_no_helper_line">Avvia SteamVR sul tuo PC, o esegui l\'helper PC di Pocket XR.</string>
@@ -855,7 +869,8 @@
     <string name="core_settings_home">Apri Impostazioni</string>
     <string name="core_settings_home_hint">Vai in Dispositivi connessi, Samsung DeX, attivalo, poi torna qui.</string>
     <string name="core_mirror_message_other">Gli occhiali sono in modalità specchio, quindi le app non possono aprirsi su di essi. Il telefono deve estendere lo schermo agli occhiali invece di copiarlo: i passaggi sono qui sotto.</string>
-    <string name="core_mirror_only_no_dex">Questo telefono duplica soltanto il suo schermo sugli occhiali. Android non lascia aprire nessuna app su di essi, nemmeno tramite Shizuku. Pocket XR richiede Samsung DeX o un telefono che possa estendere lo schermo agli occhiali.</string>
+    <string name="mirror_only_title">Pocket XR non può aprirsi su questi occhiali</string>
+    <string name="core_mirror_only_no_dex">Questo telefono duplica soltanto il suo schermo sugli occhiali. Android non lascia aprire nessuna app su di essi, nemmeno con l\'helper di Pocket XR. Pocket XR richiede Samsung DeX o un telefono che possa estendere lo schermo agli occhiali.</string>
     <string name="core_settings_developer">Apri Opzioni sviluppatore</string>
     <string name="core_settings_developer_hint">In Opzioni sviluppatore, attiva \"Force desktop mode\", \"Enable freeform windows\", \"Force activities to be resizable\", e \"Enable desktop experience features\" se lo vedi. Poi riavvia il telefono e collega gli occhiali. Il tuo telefono potrebbe chiamarli in modo un po\' diverso.</string>
     <string name="core_settings_home_other_hint">Cerca le impostazioni del display esterno o della modalità desktop e passa gli occhiali da duplica a estendi. Se non ci sono, attiva Opzioni sviluppatore e usa gli interruttori indicati lì.</string>
@@ -1090,6 +1105,11 @@
     <string name="spatial_head_searching">Ricerca della rete USB degli occhiali.</string>
     <string name="spatial_head_no_network">Nessuna rete USB verso gli occhiali. Android elenca: %1$s. %2$s potrebbe non aver attivato l\'interfaccia NCM o ECM degli occhiali.</string>
     <string name="spatial_head_no_networks">nessuna rete</string>
+    <string name="spatial_head_one_no_network">La rete USB degli occhiali è disattivata. Il tracciamento della testa passa da lì, quindi per ora le finestre girano con la testa.</string>
+    <string name="spatial_head_one_net_access">Consenti l\'accesso USB quando Android lo chiede, così Pocket XR può attivarla. Se Android non lo chiede, scollega gli occhiali e ricollegali.</string>
+    <string name="spatial_head_one_net_already_on">Gli occhiali dicono che è attiva, ma il telefono non la vede. Scollegali e ricollegali.</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR ha chiesto agli occhiali di attivarla, ma non è comparsa. Scollegali e ricollegali.</string>
+    <string name="spatial_head_one_net_failed">Pocket XR non è riuscito a chiedere agli occhiali di attivarla. Scollegali e ricollegali.</string>
     <string name="spatial_head_hid_glasses">Questi occhiali (USB %1$04X:%2$04X) inviano il tracciamento della testa tramite USB HID, come la famiglia Air di XREAL, non tramite una rete USB. Pocket XR lo legge via HID solo su Air, Air 2, Air 2 Pro e Air 2 Ultra, quindi il tracciamento della testa non è ancora disponibile su questi occhiali; lo Spazio resta bloccato alla testa. Interfacce USB: %3$s.</string>
     <string name="spatial_head_none_listed">nessuna in elenco</string>
     <string name="spatial_head_viture_beast_off">Il tracciamento della testa VITURE è disattivato per i VITURE Beast (USB %1$04X:%2$04X), quindi lo Spazio resta davanti a te e gira con la testa. Attiva il tracciamento della testa VITURE nella schermata del tracciamento della testa per guardarti intorno nello Spazio.</string>
@@ -1120,6 +1140,7 @@
     <string name="spatial_depth_glasses_menu">Prima attiva il 3D nel menu degli occhiali</string>
     <string name="spatial_depth_glasses_button">Passa da 2D a 3D direttamente sugli occhiali</string>
     <string name="spatial_steady_turn_on_6dof">Modalità Steady in 6DoF: attiva il 6DoF nel menu degli occhiali (Spatial Display) così lo schermo resta fermo mentre ti muovi</string>
+    <string name="spatial_glasses_hold_on">La modalità ancora degli occhiali tiene ferme le finestre. Premi di nuovo il loro pulsante per avere finestre tutto intorno</string>
     <string name="spatial_steady_not_kept">La modalità Steady è disattivata: questi occhiali si riavviano quando si attiva Ultrawide e tornano senza</string>
     <string name="spatial_steady_turn_off_6dof">Modalità Steady disattivata: disattiva di nuovo il 6DoF nel menu degli occhiali e usa Follow mode con Stabilizer disattivato</string>
     <string name="spatial_lock_label">Blocca schermi</string>
@@ -1127,8 +1148,6 @@
     <string name="spatial_lock_short_on">Bloccati</string>
     <string name="spatial_lock_notice">Gli schermi sono bloccati. Sbloccali dal pulsante Blocca o dal Menu.</string>
     <string name="spatial_lock_subtitle">Le finestre restano dove sono. Clic, scorrimento e scrittura funzionano ancora.</string>
-    <string name="spatial_lock_row_on">Blocca schermi: ON</string>
-    <string name="spatial_lock_row_off">Blocca schermi: OFF</string>
     <string name="spatial_lock_description_on">Blocca schermi, attivo. Le finestre non si possono spostare né ridimensionare. Tocca per sbloccare.</string>
     <string name="spatial_lock_description_off">Blocca schermi, disattivato. Tocca per bloccare ogni finestra al suo posto.</string>
     <string name="spatial_level_not_a_number">la lettura non è un numero</string>
@@ -1190,6 +1209,7 @@
     <string name="spatial_card_close_window">Chiudi finestra</string>
     <string name="spatial_wide_view">Vista larga</string>
     <string name="spatial_wide_view_tip">Vista larga dà a questa app uno schermo orizzontale. Alcune app non si dispongono bene; tocca di nuovo per disattivarla.</string>
+    <string name="spatial_stale_density_hint">Se il testo ha dimensioni sbagliate, premi la freccia rotonda sopra questa finestra per riavviare l\'app.</string>
     <string name="spatial_wide_view_cannot_disable">Questa app funziona solo in orizzontale, quindi Vista larga resta attiva.</string>
     <string name="spatial_fix_open_shizuku">Apri Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Consenti Pocket XR in Shizuku</string>
@@ -1200,7 +1220,7 @@
     <string name="spatial_flat_no_permission_reason">Shizuku è in esecuzione ma non ha ancora autorizzato Pocket XR. Consentilo nella richiesta di Shizuku sul telefono.</string>
     <string name="spatial_flat_not_installed">Modalità piatta: Shizuku non è installato</string>
     <string name="spatial_flat_not_installed_reason">I pannelli delle app hanno bisogno di Shizuku da Google Play, avviato con Debug wireless.</string>
-    <string name="spatial_sbs_on_notice">3D side by side: ogni occhio vede la sua metà</string>
+    <string name="spatial_sbs_on_notice">3D side by side: solo per video divisi in due metà</string>
     <string name="spatial_sbs_mono_notice">3D side by side: passa gli occhiali al 3D per vedere la profondità</string>
     <string name="spatial_sbs_switching_notice">3D side by side: passaggio degli occhiali al 3D</string>
     <string name="spatial_sbs_off_notice">3D side by side disattivato</string>

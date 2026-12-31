@@ -27,10 +27,16 @@ import com.hayeco.flipspaces.core.spatial.FocusKeeper
 import com.hayeco.flipspaces.core.spatial.HeadView
 import com.hayeco.flipspaces.core.spatial.HoverGate
 import com.hayeco.flipspaces.core.spatial.KeyRouting
+import com.hayeco.flipspaces.core.spatial.KeyboardAction
+import com.hayeco.flipspaces.core.spatial.KeyboardDock
+import com.hayeco.flipspaces.core.spatial.KeyboardItem
+import com.hayeco.flipspaces.core.spatial.KeyboardLayout
+import com.hayeco.flipspaces.core.spatial.KeyboardZone
 import com.hayeco.flipspaces.core.spatial.KeyTarget
 import com.hayeco.flipspaces.core.spatial.Mat4
 import com.hayeco.flipspaces.core.spatial.ModeChoice
 import com.hayeco.flipspaces.core.spatial.ModeLogGate
+import com.hayeco.flipspaces.core.spatial.CardText
 import com.hayeco.flipspaces.core.spatial.PanelCard
 import com.hayeco.flipspaces.core.spatial.PanelCulling
 import com.hayeco.flipspaces.core.spatial.PanelCurve
@@ -45,9 +51,12 @@ import com.hayeco.flipspaces.core.spatial.PanelZone
 import com.hayeco.flipspaces.core.Look
 import com.hayeco.flipspaces.core.LookTween
 import com.hayeco.flipspaces.core.spatial.PointerSettings
+import com.hayeco.flipspaces.core.spatial.PresentedSpace
 import com.hayeco.flipspaces.core.spatial.ProtectedOffer
 import com.hayeco.flipspaces.core.spatial.Quat
 import com.hayeco.flipspaces.core.spatial.SpaceAction
+import com.hayeco.flipspaces.core.spatial.SpaceKey
+import com.hayeco.flipspaces.core.spatial.SpaceKeyboard
 import com.hayeco.flipspaces.core.spatial.SpaceLauncher
 import com.hayeco.flipspaces.core.spatial.SpaceLayout
 import com.hayeco.flipspaces.core.spatial.SpacePanel
@@ -124,9 +133,11 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
 
     /** Bridge test 10: the Full screen button, right of Fit video. */
     val fullScreen = IconTexture()
+    val keyboard = IconTexture()
 
     /** Unreleased (discussion 303): the 3D button, right of Back, while the Space is in 3D. */
     val depth = IconTexture()
+    val ai = IconTexture()
 
     /** 0.5.85: the Switch app button, and its card while it is up ([PanelCard.SwitchApp]) with its app tiles. */
     val switchApp = IconTexture()
@@ -146,6 +157,17 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
     var notice: String? = null
     var noticeUntilMs = 0L
 
+    /** A second notice, shown once the first has gone. */
+    var noticeNext: String? = null
+
+    /** The display's density when the app was last started here ([com.hayeco.flipspaces.core.spatial.StaleDensity]); 0 before that. */
+    var startedDpi = 0
+
+    fun appLaunched(nowMs: Long) {
+        empty.launched(nowMs)
+        startedDpi = dpi
+    }
+
     /** PC screens: [streamLive] when last drawn, so a stream (re)starting shows the window's name. */
     var streamWasLive = false
 
@@ -155,12 +177,15 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
     /** 0.5.24: when Fit video was last pressed (the same 1 s debounce as Wide view). */
     var fitToggledMs = 0L
 
+    /** Unreleased (Crr66): Fit video's Back hint has shown on this window ([com.hayeco.flipspaces.core.spatial.VideoFit.backHint]). */
+    var fitBackHinted = false
+
     /** 0.5.23: a released resize waits for the app's own size to be read ([com.hayeco.flipspaces.core.spatial.PanelFit]); the nudges sent since. */
     var fitArmed = false
     var fitNudges = 0
 
     /** Written by the panel host thread's callbacks too, so volatile. */
-    @Volatile var state: PanelState = PanelState.Waiting(com.hayeco.flipspaces.FlipSpacesApp.text(R.string.space_waiting_shizuku))
+    @Volatile var state: PanelState = PanelState.Waiting(com.hayeco.flipspaces.FlipSpacesApp.text(com.hayeco.flipspaces.platform.helper.HelperFix.res(R.string.space_waiting_shizuku, R.string.space_waiting_shizuku_helper)))
 
     /** False after a failure or a lost service: open the next try on a new Surface. */
     @Volatile var surfaceFresh = true
@@ -249,6 +274,12 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
     var pcBackSentMs: Long? = null
     @Volatile var tasksPending = false
 
+    /** Unreleased: its app is on its way to a new display ([SpaceRenderer.moveToNewDisplay]); no other size until it is there. GL thread. */
+    var moving = false
+
+    /** When its app was started on its display, or moved to a new one (uptime ms). GL thread. */
+    var settledFromMs = 0L
+
     /** 1.1.9: the window this one's app moved to when it went empty ([com.hayeco.flipspaces.core.spatial.SingleWindowApp]), else null. */
     var movedTo: Int? = null
 
@@ -266,13 +297,13 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
 
     /** Mike chose Back anyway once: Back now goes straight to the app. */
     var backAllowed = false
-    val cardButtons = List(2) { LabelTexture(CARD_BUTTON_W, CARD_BUTTON_H) }
+    val cardButtons = List(PanelCard.MAX_PILLS) { LabelTexture(CARD_BUTTON_W, CARD_BUTTON_H) }
 
     /** 0.5.69: the card's title and detail lines, its fade and rise, and each button's hover ([SpaceRenderer.drawCard]). */
-    val cardTitle = LabelTexture(CARD_LINE_W, CARD_LINE_H)
-    val cardDetail = LabelTexture(CARD_LINE_W, CARD_LINE_H)
+    val cardTitle = LabelTexture(CardText.WIDTH, CardText.ROW_H)
+    val cardDetail = LabelTexture(CardText.WIDTH, CardText.DETAIL_H)
     val cardLook = LookTween(Look.ENTER_MS, Look.EXIT_MS)
-    val cardButtonLooks = List(2) { LookTween() }
+    val cardButtonLooks = List(PanelCard.MAX_PILLS) { LookTween() }
     val cardTileLooks = List(PanelCard.SwitchApp.MAX_APPS) { LookTween() }
 
     val displayId: Int? get() = (state as? PanelState.Showing)?.displayId
@@ -401,6 +432,7 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
         fit.release()
         immersive.release()
         fullScreen.release()
+        keyboard.release()
         switchApp.release()
         cardTiles.values.forEach { it.release() }
         guide.release()
@@ -439,8 +471,6 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** Text from the app's string resources, in the phone's language. */
     private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
-    private val onText by lazy { str(R.string.space_on) }
-    private val offText by lazy { str(R.string.space_off) }
     private val appsText by lazy { str(R.string.space_home_apps) }
     private val closeText by lazy { str(R.string.space_home_close) }
     private val store = SpaceStore(context)
@@ -501,7 +531,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var readable = store.readability
 
     /** 1.6.37: what is behind the windows ([com.hayeco.flipspaces.core.spatial.Wallpaper]). */
-    private val wallpaperGl = WallpaperGl()
+    private val wallpaperGl = WallpaperGl(context)
     private var wallpaperLine: String? = null
 
     /** Unreleased (Crr66): the wallpaper's turn around you ([com.hayeco.flipspaces.core.spatial.Wallpaper.turn]), null for none. */
@@ -582,8 +612,25 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var headPos = com.hayeco.flipspaces.core.spatial.Vec3.ZERO
 
     private fun headPositionAt(presentNs: Long, hoverLocked: Boolean): com.hayeco.flipspaces.core.spatial.Vec3 =
-        if (follow.mode != com.hayeco.flipspaces.core.spatial.FollowMode.SPACE_LOCKED || ultrawide || hoverLocked) com.hayeco.flipspaces.core.spatial.Vec3.ZERO
-        else HeadPositionFeed.positionAt(presentNs) ?: com.hayeco.flipspaces.core.spatial.Vec3.ZERO
+        if (hoverLocked || (!roomHeldCanvas && (follow.mode != com.hayeco.flipspaces.core.spatial.FollowMode.SPACE_LOCKED || ultrawide))) com.hayeco.flipspaces.core.spatial.Vec3.ZERO
+        // 16 December 2026: turned by the view's turn like the head itself (HeadView.position).
+        else HeadPositionFeed.positionAt(presentNs)?.let { HeadView.position(it, manualYaw) } ?: com.hayeco.flipspaces.core.spatial.Vec3.ZERO
+
+    /**
+     * Unreleased (6DoF on glasses that do not hold a picture themselves, the VITURE Luma Ultra first): in the glasses'
+     * wide mode with Pocket XR's own 6DoF source streaming ([HeadPositionFeed.holdsCanvas]), Pocket XR holds the wide
+     * canvas in the room itself, with the head's turn and position, instead of drawing it fixed and leaving the hold to
+     * the glasses. Never in XREAL's Steady mode, where the glasses' own anchor holds it (it would move twice).
+     */
+    private val roomHeldCanvas: Boolean
+        get() = ultrawide && HeadPositionFeed.holdsCanvas && !GlassesDisplayControl.steadyOn
+
+    /**
+     * Unreleased (docs/6DOF-PLAN.md, the near limit): with a 6DoF source the head can lean into a window, so anything
+     * nearer the eye than [NEAR_6DOF_M] is clipped rather than filling the view. 3DoF keeps the old near plane.
+     */
+    private fun eyeProjection(): Mat4 =
+        if (HeadPositionFeed.source != null) frustum.projection(near = NEAR_6DOF_M) else frustum.projection()
 
     /** 1.4.0: the view for a head turned [q] at [pos]: the room moved by -pos, then turned back. Rotation only at zero. */
     private fun viewOf(q: Quat, pos: com.hayeco.flipspaces.core.spatial.Vec3): Mat4 =
@@ -728,6 +775,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
         val rest = restHintLine(nowMs)
         return spaceNotice?.takeIf { nowMs < spaceNoticeUntilMs } ?: viewPlan?.needsGlasses?.takeIf { nowMs < viewHintUntilMs } ?: rest
+            // Unreleased (C. R.: "You don't see that something is in progress"): last, as it stays up for as long as it takes.
+            ?: wallpaperGl.makingPercent(SystemClock.uptimeMillis())?.let { str(R.string.space_wallpaper_making, it) }
     }
 
     /**
@@ -736,10 +785,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      * ([com.hayeco.flipspaces.core.spatial.RestHint]). Below the other notices, which go first.
      */
     private var restHint = com.hayeco.flipspaces.core.spatial.RestHint.State()
+    private var restHintEpoch = HeadTracker.recalibrateEpoch
     private val restHintText by lazy { str(R.string.space_rest_hint) }
     private val restCalibratedText by lazy { str(R.string.space_rest_calibrated) }
 
     private fun restHintLine(nowMs: Long): String? {
+        val epoch = HeadTracker.recalibrateEpoch
+        if (epoch != restHintEpoch) {
+            restHintEpoch = epoch
+            restHint = com.hayeco.flipspaces.core.spatial.RestHint.State()
+        }
         val was = restHint
         restHint = com.hayeco.flipspaces.core.spatial.RestHint.next(was, nowMs, HeadTracker.tracking, HeadTracker.learnsStaticBias, HeadTracker.staticBiasKnown, HeadTracker.lyingStill)
         if (restHint.line != was.line) Log.i(tag, when (restHint.line) {
@@ -847,10 +902,19 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val reticle = com.hayeco.flipspaces.core.spatial.ReticleAnim()
     private var controlTexture: CanvasTexture? = null
 
+    /** Unreleased (John Davis): the keyboard in the glasses. */
+    private val keyboard = SpaceKeyboard()
+
     init {
         // 0.5.11: the closed home button takes a press only while it shows ([com.hayeco.flipspaces.core.spatial.HomeReveal]).
         // 0.5.17: the open Control panel takes every press too.
-        pointer.pressFilter = { ray -> controls.isOpen || launcher.isOpen || (launcher.homeHittable && launcher.homeTile().hit(ray) != null) }
+        pointer.pressFilter = { ray -> controls.isOpen || launcher.isOpen || keyboardTakes(ray) || (launcher.homeHittable && launcher.homeTile().hit(ray) != null) }
+        // Unreleased (Mike, 13 Dec 2026): a window held from the trackpad is let go while the launcher is open.
+        pointer.launcherOpen = { controls.isOpen || launcher.isOpen }
+        // Unreleased (Mike, 23 Dec 2026): the trackpad picks the spatial keyboard up with a click, as it does a window.
+        pointer.carryHandle = { ray -> keyboardShown && keyboard.handle(ray) }
+        pointer.onCard = ::keyboardTakes
+        pointer.cardThere = { keyboardShown && keyboard.holds(launcherSource(null)) }
         SpaceSession.follow = com.hayeco.flipspaces.TrackpadPrefs(context).follow
     }
 
@@ -862,6 +926,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         tileTextures.clear()
         controlTexture?.release()
         controlTexture = null
+        releaseKeyboardTextures()
         // 0.5.21: the frame record's row texture went with the old context.
         recordTex = 0
         recordFbo = 0
@@ -871,6 +936,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         lateWarp.reset()
         // 0.5.61: and the edge fade's program.
         edgeFadeGl.forget()
+        windowDepth.forget()
+        readAi3d()
         GlKit.init()
         // 1.6.37: the wallpaper's programs, and its picture uploaded again on the first frame.
         wallpaperGl.init()
@@ -919,8 +986,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val boost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) RenderThreadBoost(context, tag) else null
 
     /** 0.5.16: the GPU's own time for the prepare pass and each eye ([GpuPassTimer]). */
-    private val gpuTimes = com.hayeco.flipspaces.core.spatial.GpuPassTimes(listOf("clear", "copies", "left eye", "right eye", "warp"))
-    private val gpuTimer = GpuPassTimer(5, gpuTimes)
+    private val gpuTimes = com.hayeco.flipspaces.core.spatial.GpuPassTimes(listOf("clear", "copies", "left eye", "right eye", "warp", "wallpaper"))
+    private val gpuTimer = GpuPassTimer(6, gpuTimes).also { t ->
+        // Unreleased: what the wallpaper costs this phone, for how much of it is drawn and whether it may move
+        // ([com.hayeco.flipspaces.core.spatial.WallpaperLoad]).
+        t.onFrame = { note, ns -> wallpaperGl.onGpu(note, ns[WALLPAPER_PASS] / 1e6, maxOf(ns[WALLPAPER_PASS], ns[1], ns[2] + ns[3]) / 1e6) }
+    }
+    private val wallpaperBand: () -> Unit = {
+        gpuTimer.end()
+        gpuTimer.begin(WALLPAPER_PASS)
+    }
 
     /** 0.5.68: the developer Space snapshot, both eyes to a PNG on request ([SpaceCapture]). */
     private val snapshot = SpaceCapture(context)
@@ -1027,6 +1102,15 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var ultrawide = false
     private var canvasPose: Quat? = null
     @Volatile private var canvasRecentre = false
+
+    /**
+     * Unreleased (GlassesHold, Mike 19 Dec 2026: "when i press the anchor button, it shows the area i was looking at"):
+     * while the glasses hold the picture, the Space draws from the head's pose when their button was pressed, level, as
+     * Steady mode's canvas does, so the windows he was looking at stay in the held screen. Before, the view went back to the
+     * windows in front.
+     */
+    @Volatile private var heldPose: Quat? = null
+    private var lastLivePose: Quat? = null
 
     private fun applyViewport(next: SpaceViewport, force: Boolean = false) {
         if (!force && next == viewport && appliedPlan == viewPlan) return
@@ -1232,6 +1316,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
         /** The glasses' 3D distance the Space draws for, metres, for a game's eye views ([com.hayeco.flipspaces.openxr.OpenXrRuntimeService]). */
         @Volatile var screenDistanceM: Float = com.hayeco.flipspaces.core.spatial.ScreenDistance.DEFAULT_M
+
+        /** Unreleased: the near limit with a 6DoF source (docs/6DOF-PLAN.md, about 25 cm). */
+        const val NEAR_6DOF_M = 0.25f
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -1329,16 +1416,24 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 0.5.17: the tracking mode (Smooth Follow keeps the Space in front, [com.hayeco.flipspaces.core.spatial.FollowView]).
         // 1.1.0: while the hover duty test has the glasses hold the picture in the room, the Space draws head locked, so
         // it is not moved twice (their anchor and the Space's own head tracking).
-        val hoverLocked = GlassesDisplayControl.hoverHeadLocked
+        // Unreleased (GlassesHold): and whenever the Aura holds it itself (Spatial Anchor or its own hover mode).
+        val hoverLocked = GlassesDisplayControl.holdHeadLocked
         val live = if (hoverLocked) null else HeadTracker.renderPose(presentNs)
+        if (!hoverLocked) {
+            heldPose = null
+            if (live != null) lastLivePose = live
+        } else if (heldPose == null) {
+            heldPose = lastLivePose?.let { com.hayeco.flipspaces.core.spatial.SteadyMode.levelCanvas(it) }
+            heldPose?.let { Log.i(tag, "glasses hold: the view stays where the head was (%.1f deg)".format(java.util.Locale.ROOT, com.hayeco.flipspaces.core.spatial.Angles.of(it.forward).yawDeg)) }
+        }
         if (ultrawide && live != null && (canvasPose == null || canvasRecentre)) {
             if (canvasRecentre) GlassesDisplayControl.recenter()
             canvasRecentre = false
             // 1.4.3: level, so glasses lying upside down when the Space opens again cannot turn the canvas over.
             canvasPose = com.hayeco.flipspaces.core.spatial.SteadyMode.levelCanvas(live)
         }
-        val tracked = if (ultrawide) canvasPose else live
-        follow.mode = SpaceSession.follow
+        val tracked = if (ultrawide && !roomHeldCanvas) canvasPose else live ?: heldPose.takeIf { hoverLocked }
+        follow.mode = SpaceSession.follow.inUse
         follow.rate = if (headScrollOn) com.hayeco.flipspaces.core.spatial.HeadScroll.FOLLOW_RATE else com.hayeco.flipspaces.core.spatial.FollowView.FOLLOW_RATE
         follow.update(tracked, nowMs)
         scrollHead(live, nowMs)
@@ -1361,6 +1456,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             launcherRecentreSeen = nowMs
         } else if (launcherRecentre && ((launcherRecentreSeen in 0 until nowMs) || nowMs - launcherRecentreAtMs >= 300L)) {
             launcherRecentre = false
+            pointer.headRecentred()
             if (xr.isOpen) {
                 val (yaw, pitch) = gaze()
                 xr.placeInFront(yaw, pitch)
@@ -1393,6 +1489,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // Unreleased (discussion 303): app windows get the 3D button while each eye has its own picture (not in Steady
         // mode's Ultrawide canvas), set before the pointer's frame so its aim and the drawing agree.
         com.hayeco.flipspaces.core.spatial.WindowControls.depthShown = eyes.size > 1 && !ultrawide
+        com.hayeco.flipspaces.core.spatial.WindowControls.ai3dShown = ai3dHere && !ai3dRefused && !ultrawide
         apply(pointer.frame(head, layout, nowMs))
         SpaceSession.heldPanelId = pointer.heldPanelId
         // Unreleased (John Davis): the focused window worked out once, for the Game controller and the Menu's This window.
@@ -1404,6 +1501,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 1.2.3 (issue 58): 2D while moving, from the head's turn and the cursor shown in the last frame.
         sideBySideFlat = sideBySideFlatOn && sideBySideMotion.update(HeadTracker.turnSpeedDegS, headCursorAlpha > 0.02f, SystemClock.uptimeMillis())
         SpaceSession.focusedSideBySide = focused?.let { it.label to sideBySide.isOn(it.packageName) }
+        SpaceSession.focusedAi3d = focused?.takeIf { ai3dHere && !ai3dRefused && it.packageName.isNotEmpty() }?.let { it.label to ai3dOn(it.packageName) }
         SpaceSession.focusedSideBySideFull = focused?.let { sideBySide.format(it.packageName) } == com.hayeco.flipspaces.core.spatial.SbsFormat.FULL
         SpaceSession.focusedSwipeScroll = focused?.takeIf { it.packageName.isNotEmpty() }?.let { it.label to swipeScroll.isOn(it.packageName) }
         pointer.swipePanels = layout.panels.filter { swipeScroll.isOn(it.packageName) }.mapTo(HashSet()) { it.id }
@@ -1533,6 +1631,15 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 0.5.26: the refresh this frame is for, the glasses' delay taken out (the window pictures' timestamps are the phone's).
         preparePanels(nowMs, copyDueNow(presentNs), presentNs - glassesNs)
         resizeDisplays(nowMs)
+        // AI 3D before the wallpaper: a wallpaper band starts a GPU timer of its own, and what follows it would count as the wallpaper's.
+        prepareDepth(nowMs)
+        // Unreleased: the wallpaper's baking for this frame, here so it is done before the late pose; held still while the
+        // phone is hot enough for the windows' copies to be capped, as a moving sky is the first thing to give up.
+        gpuTimer.note = wallpaperGl.prepare(
+            moving = thermalStatus < ThermalGuard.SEVERE,
+            refreshMs = if (displayPeriodNs > 0L) displayPeriodNs / 1e6 else pacer.snapped().toDouble(),
+            onBand = wallpaperBand,
+        )
         gpuTimer.end()
         // 0.5.18: and submitted before the sleep: 0.5.17 recorded them here but the GPU only got them
         // with the eye passes after the pose was taken, so the clear's wait for the window buffer and
@@ -1564,7 +1671,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 // 0.5.57: on the clock, the scene for the glasses refresh the coming frame is posed for.
                 val scenePresent = if (onClock) frameClock.plan(System.nanoTime(), clockBudgetNs())?.let { it.poseNs + glassesNs } ?: presentNs
                 else late.plan(System.nanoTime(), fence.lockNs)?.let { fence.snap(it.presentNs + fenceExtra(it)) + glassesNs } ?: presentNs
-                val sceneHead = if (hoverLocked || ultrawide) head else HeadView.pose(follow.relative(HeadTracker.renderPose(scenePresent, record = false)), manualYaw)
+                val sceneHead = if (hoverLocked || (ultrawide && !roomHeldCanvas)) head else HeadView.pose(follow.relative(HeadTracker.renderPose(scenePresent, record = false)), manualYaw)
                 this.head = sceneHead
                 eyeWarp.bindScene(slot.index)
                 if (seeThrough) GLES30.glClearColor(0f, 0f, 0f, 1f) else GLES30.glClearColor(0.05f, 0.06f, 0.08f, 1f)
@@ -1574,7 +1681,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 // 0.5.59: the eye buffer holds each eye placed over its whole half, through
                 // the widened projection, so the warp below has the strip beyond the moved picture too (0.5.27 to 0.5.58:
                 // the unmoved picture, which the warp then put in a clipped viewport).
-                drawEyes(frustum.projection(), viewOf(sceneHead, headPositionAt(scenePresent, hoverLocked).also { setHeadPos(it) }), null, sceneHead, hint, frameClockMs)
+                drawEyes(eyeProjection(), viewOf(sceneHead, headPositionAt(scenePresent, hoverLocked).also { setHeadPos(it) }), null, sceneHead, hint, frameClockMs)
                 gpuTimer.end()
                 eyeWarp.sceneSubmitted(slot.index)
                 lateWarp.submitted(slot, sceneHead, scenePresent, System.nanoTime())
@@ -1627,7 +1734,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val poseNs = System.nanoTime()
         // 0.5.57: the frame's stamp, the refresh its pose is for and when the pose was taken, for what the fences say it showed.
         clockPlan?.let { frameClock.record(it.stampNs, it.poseNs, poseNs) }
-        val trackedNow = if (ultrawide) canvasPose else HeadTracker.renderPose(presentNs)
+        // Unreleased (GlassesHold): head locked here too while the glasses hold the picture; this late pose is the one drawn.
+        val trackedNow = if (ultrawide && !roomHeldCanvas) canvasPose else if (hoverLocked) heldPose else HeadTracker.renderPose(presentNs)
         head = HeadView.pose(follow.relative(trackedNow), manualYaw)
         this.head = head
         setHeadPos(headPositionAt(presentNs, hoverLocked))
@@ -1645,7 +1753,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             poseToPhotons.add((presentNs - poseNs) / 1e6)
             HeadTracker.newestSampleNs.takeIf { it > 0L }?.let { imuAge.add((poseNs - it) / 1e6) }
         }
-        val projection = frustum.projection()
+        val projection = eyeProjection()
         // 0.5.13: the poses for the top and the bottom row's light time; the
         // picture is drawn through the top one and each vertex blended toward the bottom one by its
         // height ([RowScan]). The middle row keeps the pose above, which hit tests use.
@@ -1770,7 +1878,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // them in the room too, so both eyes see it on top.
             // 1.6.37: the wallpaper first, behind everything, at infinity (the projection and the head's turn only).
             val level = wallpaperLevel
-            wallpaperGl.draw(projection, if (level == null) view else view * level, if (level == null) viewBottom else viewBottom?.let { it * level }, wallpaperTurn)
+            wallpaperGl.draw(projection, if (level == null) view else view * level, if (level == null) viewBottom else viewBottom?.let { it * level }, wallpaperTurn, eye.offset)
             val rays = pointerRays()
             for (layer in com.hayeco.flipspaces.core.spatial.SpaceLayer.ORDER) when (layer) {
                 // Back to front, in the order hit tests use: nearer panels, then the most recently
@@ -1779,6 +1887,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.CONTROL_PANEL -> if (controls.isOpen) drawControls(viewProj, rays)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.LAUNCHER -> drawLauncherTiles(viewProj, rays)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.HOME -> drawHome(viewProj, rays)
+                com.hayeco.flipspaces.core.spatial.SpaceLayer.KEYBOARD -> drawKeyboard(viewProj)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.DELAY_CHECK -> drawDelayCheck(viewProj, head)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.LEVEL_CHECK -> drawLevelCheck(eyeShift?.let { projection * it } ?: projection)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.EDGE_HINT -> drawEdgeHint(viewProj, head, hint)
@@ -2809,18 +2918,29 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     private fun resizeDisplays(nowMs: Long) {
-        for ((id, size) in resizeGate.due(nowMs) { panels[it]?.drewAtSize ?: true }) {
+        val moves = resizeGuard.moves
+        val hold = { id: Int ->
+            val p = panels[id]
+            p != null && (p.moving || (moves && nowMs - p.settledFromMs < com.hayeco.flipspaces.core.spatial.ResizeLockGuard.MOVE_AFTER_OPEN_MS))
+        }
+        for ((id, size) in resizeGate.due(nowMs, hold) { panels[it]?.drewAtSize ?: true }) {
             val p = panels[id] ?: continue
             val display = p.displayId ?: continue
             val (w, h) = size
             val dpi = resizeGate.appliedDpi(id)
             // 0.5.30: the size the app had before, for the relayout nudge ([com.hayeco.flipspaces.core.spatial.ResizeRelayout]).
             val before = com.hayeco.flipspaces.core.spatial.PanelDisplaySpec(p.width, p.height, p.dpi)
-            if (w != p.width || h != p.height) p.resize(w, h)
+            val newSize = w != p.width || h != p.height
+            if (newSize) p.resize(w, h)
             p.dpi = dpi
+            if (newSize && moves && p.panel.isApp && pointer.grabOn(id) == null) {
+                moveToNewDisplay(p, display, com.hayeco.flipspaces.core.spatial.PanelDisplaySpec(w, h, dpi))
+                continue
+            }
             val live = if (pointer.grabOn(id) != null) " (live, still held)" else ""
             val spec = com.hayeco.flipspaces.core.spatial.PanelDisplaySpec(w, h, dpi)
             Log.i(PANEL_TAG, "panel $id ${p.panel.label}: display $display resized to ${spec.line()}$live${if (wideView.isOn(p.panel.packageName)) ", Wide view on" else ""}${appDensity.smallestDp(p.panel.packageName)?.let { ", Fit video (its own %.0f dp smallest width)".format(java.util.Locale.ROOT, it) } ?: ""}")
+            if (newSize) resizeGuard.sent(nowMs)
             PanelHost.resize(display, w, h, dpi) { err -> if (err != null) problem = str(R.string.space_problem_resize, p.panel.label, err) }
             // 0.5.3: then onto the new reader at the new size (the host runs calls in order).
             PanelHost.setSurface(display, p.surface) { err -> if (err != null) problem = str(R.string.space_problem_resize, p.panel.label, err) }
@@ -2829,7 +2949,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // 0.5.22: the new size is a configuration change for the app: read what it asks for after it.
             if (p.panel.isApp) shapeSoon(p, SHAPE_AFTER_LAUNCH_MS)
             // 0.5.23: after the release, that read also says whether the app took the size ([checkFit]).
-            if (p.panel.isApp && live.isEmpty()) {
+            // Not where a size change locks the phone: its relayout nudge is one.
+            if (p.panel.isApp && live.isEmpty() && !moves) {
                 p.fitArmed = true
                 p.fitNudges = 0
             }
@@ -2853,6 +2974,59 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         textSizeSettle.check(nowMs, { resizeGate.pending(it) || relayout.pending(it) }, { id -> panels[id]?.takeIf { it.displayId != null }?.framesOffered })?.let { seq ->
             Log.i(PANEL_TAG, "text size request $seq laid out")
             textSizeSettled(seq)
+        }
+    }
+
+    /** Whether this phone locks when a window's display changes size ([com.hayeco.flipspaces.core.spatial.ResizeLockGuard]). */
+    private val resizeGuard = PhoneLockLog.resizeGuard(context)
+
+    /**
+     * Unreleased (a vivo that locks whenever a window's display changes size): [p]'s app onto a new display of its new
+     * size, [spec], and the old display released. No relayout nudge follows: those are size changes too, and the app is
+     * given the new display's size as a whole. If the app can't be moved, its display is resized as on any other phone.
+     */
+    private fun moveToNewDisplay(p: PanelGl, from: Int, spec: com.hayeco.flipspaces.core.spatial.PanelDisplaySpec) {
+        val id = p.panel.id
+        val rate = askedRates[from] ?: ThermalGuard.FULL_FPS.toFloat()
+        val surface = p.surface
+        p.moving = true
+        p.fitArmed = false
+        relayout.forget(id)
+        Log.i(PANEL_TAG, "panel $id ${p.panel.label}: a new display for its new size, ${spec.line()}, in place of display $from")
+        resizeGuard.sent(SystemClock.uptimeMillis())
+        PanelHost.moveToNewDisplay(from, p.panel.label, spec.widthPx, spec.heightPx, surface, rate, spec.dpi) { made, _, gen ->
+            if (made != null) {
+                if (shutDown) {
+                    PanelHost.release(made)
+                    return@moveToNewDisplay
+                }
+                openDisplays += made
+                askedRates[made] = rate
+            }
+            onGl {
+                p.moving = false
+                val now = p.state as? PanelState.Showing
+                if (p.removed || now?.displayId != from || gen != liveGeneration) {
+                    // Closed, or the panel service was lost, meanwhile.
+                    if (made != null) closeDisplay(made)
+                    return@onGl
+                }
+                if (made == null) {
+                    PanelHost.resize(from, spec.widthPx, spec.heightPx, spec.dpi) { err -> if (err != null) problem = str(R.string.space_problem_resize, p.panel.label, err) }
+                    PanelHost.setSurface(from, surface) { err -> if (err != null) problem = str(R.string.space_problem_resize, p.panel.label, err) }
+                } else {
+                    val movedMs = SystemClock.uptimeMillis()
+                    // The lock, if this phone does that for a move too, comes after it.
+                    resizeGuard.sent(movedMs)
+                    p.state = now.copy(displayId = made)
+                    p.settledFromMs = movedMs
+                    p.tasksCheckedMs = 0L
+                    closeDisplay(from)
+                    if (focusedPanelId == id && !launcher.isOpen && !spaceKeepsKeys) PanelHost.focus(made, "its window's new display")
+                }
+                textSizeSettle.sent(id, p.framesOffered)
+                shapeSoon(p, SHAPE_AFTER_LAUNCH_MS)
+            }
         }
     }
 
@@ -2893,6 +3067,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             SpaceAction.ToggleLauncher -> toggleLauncher()
             is SpaceAction.Claimed -> launcherPress(a.ray, a.hand)
             is SpaceAction.Launcher -> launcherInput(a)
+            is SpaceAction.Card -> keyboardCard(a.input)
             is SpaceAction.Hover -> panels[a.panelId]?.let { inject(it, a) }
             is SpaceAction.Wheel -> panels[a.panelId]?.let { inject(it, a) }
             is SpaceAction.Zoom -> panels[a.panelId]?.let { inject(it, a) }
@@ -2913,6 +3088,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     controls.close()
                     Log.i(tag, "control panel closed (Back)")
                 }
+                keyboardShown && !keyboard.pinned -> closeKeyboard("Back")
                 launcher.isOpen -> setLauncherOpen(false, "Back")
                 else -> back(a.panelId)
             }
@@ -2928,7 +3104,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             is SpaceAction.FitVideoPanel -> fitVideoPressed(a.panelId)
             is SpaceAction.ImmersivePanel -> immersivePressed(a.panelId)
             is SpaceAction.FullScreenPanel -> fullScreenPressed(a.panelId)
+            is SpaceAction.KeyboardPanel -> keyboardButton(a.panelId)
             is SpaceAction.DepthPanel -> depthPressed(a.panelId)
+            is SpaceAction.Ai3dPanel -> panels[a.panelId]?.let { ai3dSet(it, !ai3dOn(it.panel.packageName), "its AI button") }
             is SpaceAction.ThreeFinger -> threeFinger(a.direction)
         }
     }
@@ -2954,7 +3132,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** 0.5.37: what the Control Center shows now. */
     private fun controlState() = com.hayeco.flipspaces.core.spatial.ControlCenterState(
-        follow = SpaceSession.follow,
+        follow = SpaceSession.follow.inUse,
         windows = layout.panels.size,
         spatialMouse = SpaceSession.padSpatialMouse,
         spatialMouseAvailable = SpaceSession.padSpatialMouseAvailable,
@@ -2974,6 +3152,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         minute = System.currentTimeMillis() / 60_000L,
         // 1.1.15: a newer Pocket XR not put off with Later, as a line under the title.
         update = com.hayeco.flipspaces.UpdateChecker.banner.value?.version,
+        clock = launcherGl.clock(),
+        date = launcherGl.date(),
+        batteryPct = launcherGl.phoneStatus().batteryPct,
+        keyboard = keyboardOn,
     )
 
     /** 0.5.46: whether notification access is on, read at most every 2 s (the card asks every frame). */
@@ -3056,6 +3238,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.Recentre -> recentre()
             // 0.5.99: start or stop recording the Space ([SpaceRecorder]).
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleRecord -> SpaceSession.recordWanted = !SpaceSession.recordWanted
+            com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleKeyboard -> {
+                // Unreleased (Mike, 23 Dec 2026: "toggle the keyboard button in control panel so that even when they exit out
+                // of it, if its toggled enabled, then it will come back"): the button is the setting, not whether it shows.
+                keyboardSwitched(!keyboardOn)
+                if (keyboardOn) openKeyboard("the Control Center") else closeKeyboard("the Control Center")
+            }
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleSpatialMouse -> SpaceSession.padRequests.add(SpaceSession.PadRequest.ToggleSpatialMouse)
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleHands -> SpaceSession.padRequests.add(SpaceSession.PadRequest.ToggleHands)
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.Speed -> SpaceSession.padRequests.add(SpaceSession.PadRequest.Speed(action.delta))
@@ -3178,7 +3366,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun syncLauncherFocus() {
         val nowMs = SystemClock.uptimeMillis()
         xr.frame(nowMs)
-        if (xr.visible(nowMs)) xr.hover(pointerRays(), nowMs)
+        stepKeyboard(nowMs)
+        if (xr.visible(nowMs)) xr.hover(if (keyboardShown) pointerRays().filterNot(::keyboardTakes) else pointerRays(), nowMs)
         if (launcher.isOpen == launcherWasOpen) return
         launcherWasOpen = launcher.isOpen
         // 1.6.78 (issue #313): with the Space holding the keys, it keeps them when the launcher closes.
@@ -3318,7 +3507,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      */
     private fun focus(id: Int, takeKeys: Boolean = true) {
         val p = panels[id] ?: return
-        if (focusedPanelId != id) Log.i(PANEL_TAG, "panel $id ${p.panel.label} has focus")
+        if (focusedPanelId != id) {
+            Log.i(PANEL_TAG, "panel $id ${p.panel.label} has focus")
+            watchForField(p, "its window came to the front")
+        }
         focusedPanelId = id
         // Unreleased (John Davis): kept for the next Space in this run (a 2D / 3D re-plug starts one).
         SpaceSession.focusKept = com.hayeco.flipspaces.core.spatial.FocusedWindow.keep(p.panel)
@@ -3331,13 +3523,21 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             spaceKeepsKeys = true
             return
         }
-        spaceKeepsKeys = false
-        val d = p.displayId ?: return
-        // While a mouse's button is still down, the focus waits for its release ([focusAfterClick]).
-        if (com.hayeco.flipspaces.pointer.MouseRoute.holding) {
-            focusAfterClick = d
+        // Unreleased (Vladyslav, DeX + physical mouse): while a physical mouse leads the pointer, giving
+        // Android top focus to the panel's virtual display strips window focus from SpaceActivity, which
+        // immediately releases requestPointerCapture() so DeX's arrow reappears and pops up the DeX taskbar,
+        // and Ctrl+Alt shortcuts stop reaching the Space. Keeping focus on the Space preserves pointer
+        // capture; SpaceActivity.dispatchKeyEvent already forwards hardware keyboard typing to focusedPanelId.
+        if (com.hayeco.flipspaces.pointer.MouseRoute.holding || com.hayeco.flipspaces.pointer.MouseRoute.leads()) {
+            focusAfterClick = null
+            if (!spaceKeepsKeys) {
+                Log.i(PANEL_TAG, "mouse click on panel $id ${p.panel.label}: keeping Android focus on the Space so pointer capture and Ctrl+Alt shortcuts stay active; hardware typing still goes to the focused window")
+            }
+            spaceKeepsKeys = true
             return
         }
+        spaceKeepsKeys = false
+        val d = p.displayId ?: return
         focusAfterClick = null
         PanelHost.focus(d) { err -> if (err != null) problem = str(R.string.space_problem_focus, p.panel.label, err) }
     }
@@ -3397,15 +3597,18 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val p = panels[id] ?: return
         val display = p.displayId ?: return
         val label = p.panel.label
+        val startedDpi = p.startedDpi
+        // Never Pocket XR's own windows: their process is this one.
+        val closeFirst = p.panel.packageName != context.packageName && com.hayeco.flipspaces.core.spatial.StaleDensity.stale(startedDpi, p.dpi)
         val now = SystemClock.uptimeMillis()
         (p.state as? PanelState.Showing)?.let { showing ->
             p.state = showing.copy(appClosed = false)
-            p.empty.launched(now)
+            p.appLaunched(now)
             p.tasksCheckedMs = now
         }
         p.ask = null
-        Log.i(PANEL_TAG, "panel $id $label: Refresh from its window controls")
-        PanelHost.refresh(display, label, p.panel.packageName, p.panel.activityName) { err ->
+        Log.i(PANEL_TAG, "panel $id $label: Refresh from its window controls" + if (closeFirst) "; it was started at $startedDpi dpi and is at ${p.dpi} now, so its task is closed first" else "")
+        PanelHost.refresh(display, label, p.panel.packageName, p.panel.activityName, closeFirst) { err ->
             if (err != null) onGl { problem = str(R.string.space_problem_refreshing, label, err) }
         }
     }
@@ -3438,7 +3641,14 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         Log.i(PANEL_TAG, "panel $id ${p.panel.label}: Wide view ${if (t.on) "on" else "off"} (remembered for $pkg): the window %.1f by %.1f degrees, its display %s; %s".format(
             java.util.Locale.ROOT, next.widthDeg, next.heightDeg, spec.line(), p.appShape?.line() ?: "what the app asks for is read in a moment",
         ))
-        if (t.tip) showNotice(p, com.hayeco.flipspaces.core.spatial.WideView.TIP, now)
+        val hint = com.hayeco.flipspaces.core.spatial.StaleDensity.HINT.takeIf { com.hayeco.flipspaces.core.spatial.StaleDensity.stale(p.startedDpi, spec.dpi) }
+        if (hint != null) Log.i(PANEL_TAG, "panel $id ${p.panel.label}: started at ${p.startedDpi} dpi, now ${spec.dpi}; the Refresh hint is shown")
+        if (t.tip) {
+            showNotice(p, com.hayeco.flipspaces.core.spatial.WideView.TIP, now)
+            p.noticeNext = hint
+        } else if (hint != null) {
+            showNotice(p, hint, now)
+        }
         setLayout(layout.replace(next), commit = true)
         // Read what the app does at its new size once it has laid out again.
         p.shapeAskedMs = now - SHAPE_EVERY_MS + SHAPE_AFTER_TOGGLE_MS
@@ -3447,6 +3657,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private fun showNotice(p: PanelGl, text: String, nowMs: Long) {
         p.notice = text
+        p.noticeNext = null
         p.noticeUntilMs = nowMs + com.hayeco.flipspaces.core.spatial.WideView.NOTICE_MS
     }
 
@@ -3769,7 +3980,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      * that untested switch on ([com.hayeco.flipspaces.core.spatial.AirDisplayMode]); otherwise the glasses' own button.
      */
     private fun airTo3d() {
-        if (!store.airDisplayMode || AirImuLink.find(context) == null) return
+        // The XBX glasses are asked by the Space itself ([XbxStereo]).
+        if (!store.airDisplayMode || AirImuLink.find(context) == null || XbxStereo.connected(context)) return
         Thread({
             val r = runCatching { AirDisplayLink.set(context, com.hayeco.flipspaces.core.spatial.AirDisplayMode.MODE_3D_SBS) }
             Log.i(PANEL_TAG, "Side by side 3D: the Air asked for 3D side by side: ${r.exceptionOrNull()?.message ?: "taken"}")
@@ -3877,6 +4089,17 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private fun sendBack(p: PanelGl, display: Int) {
         Log.i(PANEL_TAG, "Back on panel ${p.panel.id} ${p.panel.label}")
+        // Unreleased (Crr66, S20 + Luma XR on bridge3d1: YouTube's full player "back or the exit button just work for a
+        // split second, then it switches back"): with Fit video on, the app is laid out at a phone's width held sideways,
+        // where YouTube keeps its player full. Once per window, say how to leave it, and read what the app asks for soon
+        // after, so the next logs show whether it asked for portrait.
+        val now = SystemClock.uptimeMillis()
+        if (com.hayeco.flipspaces.core.spatial.VideoFit.backHint(appDensity.isVideo(p.panel.packageName), p.fitBackHinted)) {
+            p.fitBackHinted = true
+            Log.i(PANEL_TAG, "panel ${p.panel.id} ${p.panel.label}: Back with Fit video on: the app is laid out as a phone held sideways, so a video app may put its player full again; hint shown")
+            showNotice(p, str(R.string.space_fit_video_back_hint), now)
+        }
+        if (appDensity.isVideo(p.panel.packageName)) shapeSoon(p, FIT_BACK_SHAPE_MS)
         val down = SystemClock.uptimeMillis()
         listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { action ->
             PanelHost.key(display, action, KeyRouting.KEYCODE_BACK, 0, 0, down) { problem = str(R.string.space_problem_back, p.panel.label, it) }
@@ -3962,7 +4185,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         p.panel = next
         if (SpaceSession.focusKept?.panelId == next.id) SpaceSession.focusKept = com.hayeco.flipspaces.core.spatial.FocusedWindow.keep(next)
         p.state = showing.copy(appClosed = false)
-        p.empty.launched(now)
+        p.appLaunched(now)
         p.tasksCheckedMs = now
         setLayout(layout.replace(next), commit = true)
         PanelHost.relaunch(showing.displayId, app.label, app.packageName, app.activityName) { err ->
@@ -3979,7 +4202,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         crashes.remove(p.panel.id)
         SpaceSession.crashedApps.remove(p.panel.packageName)
         p.state = showing.copy(appClosed = false)
-        p.empty.launched(now)
+        p.appLaunched(now)
         p.tasksCheckedMs = now
         // 0.5.24: an app that closed is reopened at a sane size.
         val (capped, why) = com.hayeco.flipspaces.core.spatial.ReopenCap.cap(p.panel, wideView.isOn(p.panel.packageName), appDensity.smallestDp(p.panel.packageName))
@@ -4098,6 +4321,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
+    /**
+     * Unreleased (Mike's Flip 7 on 1.6.87, 13 Dec 2026: locking the phone turned every window into App closed): true while
+     * the phone is locked or its screen is off, when Android keeps the windows' apps hidden ([EmptyPanelDetector.sample]).
+     */
+    private fun phoneLocked(): Boolean {
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        return keyguard?.isKeyguardLocked == true || power?.isInteractive == false
+    }
+
     /** 0.5.56: the windows' rates by use ([updatePanelRates]). GL thread. */
     private val panelRates = com.hayeco.flipspaces.core.spatial.PanelRatePolicy()
     private var ratesRetainedMs = 0L
@@ -4110,10 +4343,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun checkTasks(nowMs: Long) {
         for (p in panels.values) {
             val showing = p.state as? PanelState.Showing ?: continue
-            if (showing.appClosed || showing.paused || p.tasksPending || nowMs - p.tasksCheckedMs < TASKS_CHECK_MS) continue
+            if (showing.appClosed || showing.paused || p.moving || p.tasksPending || nowMs - p.tasksCheckedMs < TASKS_CHECK_MS) continue
             if (p.tasksCheckedMs == 0L) {
                 // First check after the display came up: the launch is still settling.
+                // An app moved to a new display ([moveToNewDisplay]) comes here too and was not started again: it keeps its density.
                 p.empty.launched(nowMs)
+                if (p.startedDpi == 0) p.startedDpi = p.dpi
             }
             p.tasksCheckedMs = nowMs
             p.tasksPending = true
@@ -4122,8 +4357,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 onGl {
                     p.tasksPending = false
                     val now = p.state as? PanelState.Showing ?: return@onGl
-                    if (p.removed || now.displayId != display || now.appClosed) return@onGl
-                    if (p.empty.sample(tasks, SystemClock.uptimeMillis())) {
+                    if (p.removed || p.moving || now.displayId != display || now.appClosed) return@onGl
+                    if (p.empty.sample(tasks, SystemClock.uptimeMillis(), locked = phoneLocked())) {
                         // PC screens are separate windows of one package, never one app moved to a newer window (Mike's
                         // glasses, 19 Nov 2026: closing PC screen 1 said it "moved" to PC screen 2).
                         val pcScreen = com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(p.panel.activityName) >= 0
@@ -4257,7 +4492,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (strayPending || PanelHost.state.value != PanelHost.State.Ready) return
         strayPending = true
         strayCheckedMs = SystemClock.uptimeMillis()
-        PanelHost.rootTasks(com.hayeco.flipspaces.core.spatial.LaunchDisplay.PHONE_DISPLAY) { phone ->
+        // Unreleased: the cover screen too, where a folded Flip opens what an app starts.
+        PanelHost.phoneTasks { phone ->
             onGl {
                 strayPending = false
                 if (phone == null) return@onGl
@@ -4465,6 +4701,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             say(str(R.string.space_full_screen_own_window), 4_000L)
             return
         }
+        if (fullScreenPlace(asked = true) == PresentedSpace.FullScreen.FILL_VIEW) {
+            Log.i(PANEL_TAG, "panel $id ${app.label}: Full screen pressed, but Android opens no app on glasses this phone only mirrors to; the window stays and fills the view")
+            if (!immersive.active) immersivePressed(id)
+            say(str(R.string.space_full_screen_presented), 5_000L)
+            return
+        }
         Log.i(PANEL_TAG, "panel $id ${app.label}: Full screen pressed: the app moves full screen onto the glasses' own display, still running; Home puts it back in a window")
         // Bridge test 11: the window stays until the app's task has moved out of it ([startProtected]).
         SpaceSession.fullScreenFromWindow[app.packageName] = app
@@ -4477,8 +4719,33 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         openProtectedFullScreen(app, "its Full screen button", fromWindow = p)
     }
 
+    /** Presentation mode: no app opens on the glasses' own display, so a black window has nowhere to go. */
+    private fun cannotOpenFullScreen(): Boolean = fullScreenPlace(asked = false) != PresentedSpace.FullScreen.ON_GLASSES
+
+    /** Where an app sent full screen goes; [asked] by its own Full screen button ([PresentedSpace.fullScreen]). */
+    private fun fullScreenPlace(asked: Boolean): PresentedSpace.FullScreen =
+        PresentedSpace.fullScreen((context as? SpaceActivity)?.presented == true, asked)
+
+    /** The offer on a black window: open it full screen, or in Presentation mode, where nothing can, only the reason. */
+    private fun protectedOffer(label: String, secure: Boolean): String =
+        if (cannotOpenFullScreen()) protectedPresented(label)
+        else ProtectedOffer.message(label, secure)
+
+    /**
+     * Unreleased (a Reddit user with a Galaxy S24+, 28 Dec 2026, told "This phone can't show protected video"):
+     * where the phone has DeX, turning it on gives the glasses a screen apps can open on, so the reason says that instead.
+     */
+    private fun protectedPresented(label: String): String =
+        str(if (com.hayeco.flipspaces.platform.WindowingProbe.dexInstalled(context)) R.string.space_protected_presented_dex else R.string.space_protected_presented, label)
+
     /** Opens a protected panel's app as a DeX window on the glasses and drops the panel. */
     private fun openInDex(p: PanelGl) {
+        if (cannotOpenFullScreen()) {
+            Log.i(PANEL_TAG, "panel ${p.panel.id} ${p.panel.label}: black (protected content), and Android opens no app on glasses this phone only mirrors to; the window stays")
+            p.offer = null
+            p.offerDismissed = true
+            return
+        }
         val activity = context as? android.app.Activity ?: return
         val app = AppEntry(p.panel.label, p.panel.packageName, p.panel.activityName)
         val display = spaceDisplayId
@@ -4510,6 +4777,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      * on the Apps button, which opens it.
      */
     private fun launcherPress(ray: com.hayeco.flipspaces.core.spatial.Ray, hand: HandSide? = null) {
+        if (keyboardTakes(ray)) {
+            keyboardActions(keyboard.down(launcherSource(hand), ray, SystemClock.uptimeMillis()))
+            if (keyboard.pressed(com.hayeco.flipspaces.core.spatial.KeyboardItem.Move)) Log.i(tag, "spatial keyboard's bar taken by ${hand ?: "the trackpad"} at ${keyboardAt()}")
+            return
+        }
         if (controls.isOpen) return controlPress(ray)
         if (xr.isOpen) {
             xr.down(ray, launcherSource(hand), SystemClock.uptimeMillis())
@@ -4527,6 +4799,19 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** 0.5.25: the claimed press's moves and release, a right click, a swipe or a wheel on the launcher. */
     private fun launcherInput(a: SpaceAction.Launcher) {
+        val source = launcherSource(a.hand)
+        if (keyboard.holds(source)) {
+            when (val i = a.input) {
+                is com.hayeco.flipspaces.core.spatial.LauncherInput.Move -> keyboardActions(keyboard.move(source, i.ray))
+                is com.hayeco.flipspaces.core.spatial.LauncherInput.Release -> {
+                    val moving = keyboard.pressed(com.hayeco.flipspaces.core.spatial.KeyboardItem.Move)
+                    keyboardActions(keyboard.up(source, i.cancel))
+                    if (moving) Log.i(tag, "spatial keyboard's bar let go at ${keyboardAt()}")
+                }
+                else -> Unit
+            }
+            return
+        }
         if (!xr.isOpen) return
         launcherActions(xr.input(a.input, launcherSource(a.hand), SystemClock.uptimeMillis()))
     }
@@ -4562,8 +4847,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             // 0.5.82: the search card pressed: the phone's trackpad opens its text field and keyboard ([SpaceSession.keyboardWanted]).
             com.hayeco.flipspaces.core.spatial.XrLauncherAction.WantsKeyboard -> {
-                SpaceSession.keyboardWanted.incrementAndGet()
-                logLauncher("search pressed: asking the phone for its keyboard")
+                if (keyboardOn) openKeyboard("the launcher's search") else SpaceSession.keyboardWanted.incrementAndGet()
+                logLauncher("search pressed: asking for a keyboard")
             }
             com.hayeco.flipspaces.core.spatial.XrLauncherAction.PinLimit -> {
                 spaceNotice = str(R.string.space_too_many_pinned)
@@ -4655,6 +4940,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             return
         }
         inject(p, t)
+        if (t.phase == TouchPhase.UP) watchForField(p, "a tap")
     }
 
     /**
@@ -4734,15 +5020,25 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** Head scroll moves the screens only where they are held in front: Steady mode's canvas and Smooth Follow. */
     private fun headScrollApplies(): Boolean =
-        !GlassesDisplayControl.hoverHeadLocked && (ultrawide || follow.mode == com.hayeco.flipspaces.core.spatial.FollowMode.SMOOTH_FOLLOW)
+        !GlassesDisplayControl.holdHeadLocked && (ultrawide || follow.mode == com.hayeco.flipspaces.core.spatial.FollowMode.SMOOTH_FOLLOW)
 
     private fun recentre() {
         headScroll.stop()
+        // Unreleased (GlassesHold): while the glasses hold the windows, their own recenter brings the picture in front.
+        if (GlassesDisplayControl.holdHeadLocked && !ultrawide) {
+            GlassesDisplayControl.recenter()
+            Log.i(PANEL_TAG, "recentre: the glasses hold the windows, so their own recenter (10279) is sent")
+            // The held view comes round to the windows' middle too.
+            heldPose = null
+            lastLivePose = null
+        }
         HeadTracker.recentre()
         follow.recentre()
         // 0.5.40 (Mike, vc60: Recentre "pushes everything to the right"): the windows' middle in front, not the room's 0.
-        manualYaw = com.hayeco.flipspaces.core.spatial.RecentreContent.yaw(layout.panels, focusedPanelId)
-        Log.i(PANEL_TAG, "recentre: the head's heading is straight ahead, the view turned %.1f deg to the windows' middle".format(java.util.Locale.ROOT, manualYaw))
+        // Unreleased: in Immersive the movie screen comes in front, not the middle of every window.
+        val immersiveId = immersive.heroId.takeIf { immersive.active }
+        manualYaw = com.hayeco.flipspaces.core.spatial.RecentreContent.yaw(layout.panels, focusedPanelId, immersiveId)
+        Log.i(PANEL_TAG, "recentre: the head's heading is straight ahead, the view turned %.1f deg to ${if (immersiveId != null) "the Immersive window" else "the windows' middle"}".format(java.util.Locale.ROOT, manualYaw))
         pointer.centre()
         // With Glasses warp on, the glasses recenter too (nothing with it off).
         GlassesWarp.recentrePressed()
@@ -4801,11 +5097,17 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 is SpaceCommand.PanelKey -> panelKey(c)
                 SpaceCommand.TrackpadTouched -> keepFocus()
                 is SpaceCommand.Remove -> removePanel(c.panelId)
+                SpaceCommand.ToggleKeyboard -> if (keyboardShown) closeKeyboard("the trackpad's button") else openKeyboard("the trackpad's button")
+                is SpaceCommand.ShowKeyboard -> {
+                    keyboardSwitched(c.open)
+                    if (c.open) openKeyboard("the Menu") else closeKeyboard("the Menu")
+                }
                 SpaceCommand.Recentre -> recentre()
                 SpaceCommand.ClearLayout -> layout.panels.map { it.id }.forEach(::removePanel)
                 is SpaceCommand.PadTouches -> padTouches(c.events)
                 SpaceCommand.FocusWindow -> focusedPanelId?.let { panels[it] }?.displayId?.let { PanelHost.focus(it, "the Game controller's gamepad") }
                 is SpaceCommand.SideBySide -> sideBySideChosen(c.on)
+                is SpaceCommand.Ai3d -> focusedPanelId?.let { panels[it] }?.let { ai3dSet(it, c.on, "the Menu") }
                 is SpaceCommand.SideBySideFormat -> sideBySideFormatChosen(c.full)
                 is SpaceCommand.SwipeScroll -> swipeScrollChosen(c.on)
                 is SpaceCommand.Shape -> shapeChosen(c.ratio)
@@ -4831,6 +5133,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     windowGlowPercent = store.windowGlowPercent
                     windowGlowColor = store.windowGlowColor
                     readabilityChanged(store.readability)
+                    readAi3d()
                     // 1.6.37: the wallpaper, made again off this thread if it changed.
                     requestWallpaper(store.wallpaper)
                     // 1.6.20: Windows in the Space (the phone's settings).
@@ -4871,7 +5174,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      */
     private fun addApp(app: AppEntry, inFrontOfGaze: Boolean, at: Pair<Float, Float>? = null) {
         // 1.6.16: an app that protects its video opens full screen on the glasses, not in a window it would turn black.
-        if (protectedApps.isProtected(app.packageName) && com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(app.activityName) < 0) {
+        // Unreleased: not in Presentation mode, where Android opens no app on the glasses' display; there it gets a window.
+        if (!cannotOpenFullScreen() && protectedApps.isProtected(app.packageName) && com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(app.activityName) < 0) {
             launcher.clearSearch()
             openProtectedFullScreen(app, "opened from the launcher")
             return
@@ -4906,7 +5210,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             val (yaw, pitch) = at ?: gaze()
             layout.addAt(app.label, app.packageName, app.activityName, yaw, pitch, curve, SpaceSession.newWindowSize, SpaceSession.newWindowDistance)
         } else {
-            val yaw = HeadTracker.renderPose(record = false)?.let { Angles.of(it.forward).yawDeg } ?: -manualYaw
+            // Unreleased (GlassesHold): while the glasses hold the picture, "in front" is the head locked view's.
+            val yaw = (if (GlassesDisplayControl.holdHeadLocked) heldPose else HeadTracker.renderPose(record = false))?.let { Angles.of(it.forward).yawDeg } ?: -manualYaw
             layout.add(app.label, app.packageName, app.activityName, aroundYaw = yaw, curve = curve, sizePercent = SpaceSession.newWindowSize, distanceM = SpaceSession.newWindowDistance)
         }
         if (added == null) {
@@ -4954,6 +5259,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** 0.5.37 (Mike: an Immersive button): the movie screen motion and the room's dimming. */
     private val immersive = com.hayeco.flipspaces.core.spatial.ImmersiveMode()
 
+    /** Unreleased (John Davis): the flat switch as Immersive's screen was last fitted with ([SpaceSession.immersiveFlat]). */
+    private var immersiveFlat = false
+
     private fun immersivePressed(id: Int) {
         val now = SystemClock.uptimeMillis()
         if (immersive.active) {
@@ -4964,7 +5272,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             return
         }
         val (yaw, pitch) = gaze()
-        if (!immersive.enter(layout, id, yaw, pitch, now, frustum.horizontalFovDeg, frustum.verticalFovDeg, fixedView = ultrawide)) return
+        val flat = SpaceSession.immersiveFlat
+        val curve = com.hayeco.flipspaces.core.spatial.ImmersiveMode.openingCurve(flat)
+        if (!immersive.enter(layout, id, yaw, pitch, now, frustum.horizontalFovDeg, frustum.verticalFovDeg, fixedView = ultrawide, curve = curve)) return
+        immersiveFlat = flat
         controls.close()
         if (launcher.isOpen) setLauncherOpen(false, "Immersive")
         focus(id)
@@ -4993,6 +5304,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // The movie's window was closed: everything back at once.
             immersive.exit(now - 10_000L)
             GlassesDisplayControl.immersiveDim(false)
+        }
+        val flat = SpaceSession.immersiveFlat
+        if (immersive.active && flat != immersiveFlat) {
+            immersiveFlat = flat
+            immersive.recurve(layout, com.hayeco.flipspaces.core.spatial.ImmersiveMode.openingCurve(flat))?.let { setLayout(it, commit = true) }
+            Log.i(PANEL_TAG, "immersive: the movie screen ${if (flat) "flat" else "curved"} now (the Menu's switch)")
         }
         immersive.step(layout, now)?.let { setLayout(it.layout, it.commit) }
         pointer.hiddenPanels = if (!immersive.active) emptySet() else layout.panels.map { it.id }.filter { immersive.hidden(it, now) }.toSet()
@@ -5039,8 +5356,15 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun openPending(nowMs: Long) {
         if (!PanelHost.ready) {
             val waiting = when (shizuku) {
-                ShizukuStatus.READY -> str(R.string.space_starting_service)
-                else -> str(R.string.space_shizuku_setup, shizuku.label)
+                // Unreleased (Crr66, Galaxy S20 on 1.6.86: YouTube's window said this for good): after the first four tries
+                // (about 15 s) the service is not starting, it is refused; say so and what to do, not "starting".
+                ShizukuStatus.READY -> if (PanelHost.bindTries > SERVICE_STUCK_TRIES) {
+                    str(com.hayeco.flipspaces.platform.helper.HelperFix.res(R.string.space_service_not_answering, R.string.space_service_not_answering_helper))
+                } else {
+                    str(R.string.space_starting_service)
+                }
+                // Unreleased (built-in helper, stage 2): the label names the helper while it is the backend; so does the advice.
+                else -> str(com.hayeco.flipspaces.platform.helper.HelperFix.res(R.string.space_shizuku_setup, R.string.space_shizuku_setup_helper), shizuku.label)
             }
             panels.values.filter { it.state is PanelState.Waiting }.forEach { it.state = PanelState.Waiting(waiting) }
             return
@@ -5109,9 +5433,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 }
                 openDisplays += id
                 liveGeneration = gen
+                p.startedDpi = 0
                 p.tasksCheckedMs = 0L
                 p.state = PanelState.Showing(id, error)
                 onGl {
+                    p.settledFromMs = SystemClock.uptimeMillis()
                     resizeGate.opened(p.panel.id, p.width, p.height, openDpi)
                     // 0.5.21: a size or density asked for while it opened goes through the gate now.
                     val s = displaySpec(p.panel, wideView.isOn(p.panel.packageName), p.appShape)
@@ -5135,8 +5461,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         PanelHost.release(id)
     }
 
+    /** The Space is over: a display made for a window after this is let go of at once ([moveToNewDisplay]). */
+    @Volatile private var shutDown = false
+
     /** Releases every panel display. Any thread; the activity calls it when it finishes. */
     fun shutdown() {
+        shutDown = true
         // 0.5.55: the render thread's hint session ends with the Space.
         boost?.closeSession()
         openDisplays.toList().forEach { PanelHost.release(it) }
@@ -5148,6 +5478,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         snapshot.stop()
         PlayingMedia.stop()
         watchdog?.stop()
+        windowDepth.stop()
         watchdog = null
         // The displays are released first, so nothing is left rendering into the panel frames.
         frames?.shutdown()
@@ -5240,6 +5571,100 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         perf.panel(panel.id, System.nanoTime() - t0, p.freshThisFrame)
     }
 
+    /** AI 3D ([com.hayeco.flipspaces.core.spatial.Ai3d]): the focused window's depth, and what the phone's settings ask of it. */
+    private val windowDepth = WindowDepth(context)
+    private val ai3dHere by lazy { Ai3dModel.present(context) }
+    private var ai3d = false
+    private var ai3dApps = com.hayeco.flipspaces.core.spatial.Ai3dApps()
+    private var ai3dPanel: Int? = null
+    private var ai3dStrength = 0f
+    private var ai3dGraphics = true
+    private var ai3dRefused = false
+
+    private fun readAi3d() {
+        ai3d = store.ai3d
+        ai3dApps = com.hayeco.flipspaces.core.spatial.Ai3dApps(store.ai3dApps)
+        ai3dStrength = com.hayeco.flipspaces.core.spatial.Ai3d.strength(store.ai3dStrength)
+        ai3dGraphics = !store.ai3dProcessor
+        if (ai3dHere && (ai3d || store.ai3dApps != null)) Ai3dLog.i(context, "${if (ai3d) "on for every window" else "set window by window"}, depth step ${store.ai3dStrength + 1}, ${if (ai3dGraphics) "graphics chip" else "processor"} asked for")
+    }
+
+    /** Whether [pkg]'s windows are to show AI 3D; a side by side picture has its own depth. */
+    private fun ai3dOn(pkg: String): Boolean = ai3dHere && !ai3dRefused && ai3dApps.isOn(pkg, ai3d) && !sideBySide.isOn(pkg)
+
+    /** AI 3D on or off for a window's app, remembered; turned on with the glasses in 2D, the Space switches to 3D, once. */
+    private fun ai3dSet(p: PanelGl, on: Boolean, from: String) {
+        val pkg = p.panel.packageName
+        if (!ai3dHere || ai3dRefused || pkg.isEmpty() || ai3dOn(pkg) == on) return
+        if (on && sideBySide.isOn(pkg)) {
+            sideBySide.set(pkg, false)
+            store.sideBySide = sideBySide.encode()
+        }
+        ai3dApps.set(pkg, on)
+        store.ai3dApps = ai3dApps.encode()
+        Log.i(PANEL_TAG, "panel ${p.panel.id} ${p.panel.label}: AI 3D ${if (on) "on" else "off"} from $from (remembered for $pkg)")
+        Ai3dLog.i(context, "${if (on) "on" else "off"} for one app, from $from")
+        val stereo = eyes.size > 1
+        val switching = on && !stereo && !ultrawide
+        if (switching) {
+            SpaceActivity.alive()?.let { a -> a.runOnUiThread { a.want3d("AI 3D turned on for $pkg") } }
+            airTo3d()
+        }
+        val notice = when {
+            !on -> R.string.space_ai_3d_off
+            stereo -> R.string.space_ai_3d_on
+            else -> R.string.space_ai_3d_needs_3d
+        }
+        showNotice(p, str(notice), SystemClock.uptimeMillis())
+    }
+
+    /** Why [p] cannot have depth now, or null when it can. */
+    private fun flatWhy(p: PanelGl): String? = when {
+        !ai3dOn(p.panel.packageName) -> if (sideBySide.isOn(p.panel.packageName)) "the window in use is already in side by side 3D" else "it is off for the window in use"
+        p.streamLive -> "a PC screen is in use"
+        !p.hasFrame || p.drawn.copies == 0 || p.src.released -> "the window in use has no picture yet"
+        else -> null
+    }
+
+    /**
+     * AI 3D: one window's depth map brought up to date, with the windows' copies: the window in use, or the last one that
+     * had depth while the one in use has none (a chat beside a video). Only a flat picture of an app's own has one, while
+     * the Space is in side by side 3D: not a window already showing side by side 3D, nor a PC's stream.
+     */
+    private fun prepareDepth(nowMs: Long) {
+        if (!ai3dHere || ai3dRefused || panels.values.none { ai3dOn(it.panel.packageName) }) return windowDepth.stop()
+        val focused = focusedPanelId?.let { panels[it] }
+        val p = focused?.takeIf { flatWhy(it) == null } ?: ai3dPanel?.let { panels[it] }?.takeIf { flatWhy(it) == null }
+        // The model stays loaded for a window that will be back, or the Space in 2D for a moment.
+        val flat = when {
+            eyes.size != 2 -> "the Space is not in side by side 3D"
+            ultrawide -> "the Space is ultrawide"
+            p == null -> focused?.let(::flatWhy) ?: "no window is in use"
+            else -> null
+        }
+        if (p == null || flat != null) return windowDepth.idle(flat.orEmpty(), nowMs)
+        ai3dPanel = p.panel.id
+        val t = p.drawn.texture
+        windowDepth.update(p.panel.id, t.id, t.width, t.height, p.freshThisFrame, ai3dGraphics, thermalStatus, late.budget.missShare, nowMs)
+    }
+
+    /** AI 3D: the program that draws window [id]'s picture with depth, ready but for the picture itself, or null. */
+    private fun depthProgram(id: Int, footprint: Boolean): GlKit.Program? {
+        if (!ai3dHere || ai3dRefused || eyeOffset.x == 0f || eyes.size != 2 || ultrawide) return null
+        val shown = windowDepth.shown(id)?.takeIf { it.rise > 0f } ?: return null
+        val warp = try {
+            GlKit.warp(footprint)
+        } catch (e: IllegalStateException) {
+            ai3dRefused = true
+            Log.w(tag, "AI 3D is off: the GPU refused its shader: ${e.message}")
+            return null
+        }
+        GLES30.glUseProgram(warp.program.id)
+        val steps = com.hayeco.flipspaces.core.spatial.Ai3d.steps(thermalStatus, late.budget.missShare)
+        warp.apply(shown, if (eyeOffset.x < 0f) -1f else 1f, ai3dStrength * shown.rise, steps)
+        return warp.program
+    }
+
     private fun drawPanel(placed: SpacePanel, eyeViewProj: Mat4, nowMs: Long) {
         // 0.5.25 (Mike: the Android XR launcher): a window launched from the launcher fades and grows in, and
         // every window ghosts while the launcher is open ([windowLook]).
@@ -5325,7 +5750,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     drawOn(PanelCurve.rect(panel, box[0] + 0.01f, box[1] + 0.01f, box[0] + 0.45f, box[1] + 0.07f), viewProj, p.statsTex.id, windowAlpha)
                 }
             } else {
-                drawOn(body, viewProj, d.texture.id, a, matrixFor(d), footprint = !mips && store.footprintFilter, round = bodyRounding(panel, p, windowAlpha))
+                drawOn(body, viewProj, d.texture.id, a, matrixFor(d), footprint = !mips && store.footprintFilter, round = bodyRounding(panel, p, windowAlpha), depthOf = panel.id.takeUnless { sbs })
             }
             if (firstEye) checkProtected(p, nowMs)
             p.offer?.takeIf { card == null }?.let { offer ->
@@ -5333,6 +5758,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 drawOn(offerRect(panel), viewProj, p.banner.id, 1f)
             }
             // 0.5.21: Wide view's tip, or why it cannot turn off, for 4 s.
+            if (nowMs >= p.noticeUntilMs) p.noticeNext?.let { showNotice(p, it, nowMs) }
             p.notice?.takeIf { card == null && p.offer == null && nowMs < p.noticeUntilMs }?.let { notice ->
                 p.banner.set(listOf(notice), Look.GLASS_RAISED, Look.INK, 26f)
                 drawOn(offerRect(panel), viewProj, p.banner.id, 1f)
@@ -5386,6 +5812,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             if (l.places.any { it.control == WindowControls.Control.DEPTH }) {
                 button(WindowControls.Control.DEPTH, p.depth, if (sideBySide.isOn(panel.packageName)) IconTexture.Icon.DEPTH_ON else IconTexture.Icon.DEPTH_OFF)
             }
+            if (l.places.any { it.control == WindowControls.Control.AI_3D }) {
+                button(WindowControls.Control.AI_3D, p.ai, if (ai3dOn(panel.packageName)) IconTexture.Icon.AI_ON else IconTexture.Icon.AI_OFF)
+            }
             if (panel.isApp) button(WindowControls.Control.SWITCH_APP, p.switchApp, IconTexture.Icon.SWITCH)
             button(WindowControls.Control.REFRESH, p.refresh, IconTexture.Icon.REFRESH)
             button(WindowControls.Control.RESET, p.reset, IconTexture.Icon.RESET)
@@ -5401,6 +5830,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 button(WindowControls.Control.IMMERSIVE, p.immersive, if (immersive.heroId == panel.id) IconTexture.Icon.IMMERSIVE_ON else IconTexture.Icon.IMMERSIVE_OFF)
                 // Bridge test 10: Full screen, right of Fit video.
                 button(WindowControls.Control.FULL_SCREEN, p.fullScreen, IconTexture.Icon.FULL_SCREEN)
+                // 1.9.1: the keyboard, left of Immersive, filled while it types into this window.
+                button(WindowControls.Control.KEYBOARD, p.keyboard, if (keyboardUnder == panel.id) IconTexture.Icon.KEYBOARD_ON else IconTexture.Icon.KEYBOARD_OFF)
             }
             // The Move pill: glass with its rim, turning accent while pointed at or held; its grip brighter on the focused window.
             // 0.5.75: not for the grab band round the window, which lights the window's frame instead.
@@ -5573,6 +6004,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 com.hayeco.flipspaces.core.spatial.WindowControls.Control.FIT_VIDEO -> R.string.space_tip_fit_video
                 com.hayeco.flipspaces.core.spatial.WindowControls.Control.IMMERSIVE -> R.string.space_tip_immersive
                 com.hayeco.flipspaces.core.spatial.WindowControls.Control.FULL_SCREEN -> R.string.space_tip_full_screen
+                com.hayeco.flipspaces.core.spatial.WindowControls.Control.AI_3D -> R.string.home_ai_3d
+                com.hayeco.flipspaces.core.spatial.WindowControls.Control.KEYBOARD -> R.string.spatial_keyboard_label
                 com.hayeco.flipspaces.core.spatial.WindowControls.Control.DEPTH ->
                     if (sideBySide.isOn(panel.packageName)) R.string.space_tip_depth_off else R.string.space_tip_depth_on
             },
@@ -5592,12 +6025,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     private fun drawFocusHalo(p: PanelGl, panel: SpacePanel, viewProj: Mat4, windowAlpha: Float, hovered: Boolean, firstEye: Boolean, onFrame: Boolean = false) {
-        val focused = panel.id == focusedPanelId && layout.panels.size > 1
+        // Unreleased (Mike: "when in immersive mode, there shouldnt be a glowing color around the immersive window"): the
+        // movie screen is never lit. The glow, the brighter rim and the grab band's frame fade out as Immersive starts and
+        // come back as it ends.
+        val movie = immersive.isScreen(panel.id)
+        val focused = panel.id == focusedPanelId && layout.panels.size > 1 && !movie
         val focus = if (firstEye) p.focusLook.at(focused, frameClockMs) else p.focusLook.value
-        if (firstEye) p.hoverLook.at(hovered, frameClockMs)
+        if (firstEye) p.hoverLook.at(hovered && !movie, frameClockMs)
         // 0.5.75 (Mike: drag windows from their outsides, as in Android XR): on the grab band, or while dragged from it, the
         // glow brightens and the rim turns the accent ([bodyRounding]): the window's frame lights to say it can be taken.
-        val frame = if (firstEye) p.frameLook.at(onFrame, frameClockMs) else p.frameLook.value
+        val frame = if (firstEye) p.frameLook.at(onFrame && !movie, frameClockMs) else p.frameLook.value
         if (focus < 0.01f && frame < 0.01f) return
         // 1.2.2: Settings' Window glow scales its opacity; off draws nothing (the rim still lights on the grab band).
         if (!com.hayeco.flipspaces.core.spatial.WindowGlow.shown(windowGlowPercent)) return
@@ -5651,15 +6088,15 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 PanelHost.secure(d) { packages ->
                     if (p.panel.packageName !in packages || p.offerDismissed) return@secure
                     Log.i(PANEL_TAG, "panel ${p.panel.id} $label: FLAG_SECURE window on display $d; offering a DeX window")
-                    p.offer = ProtectedOffer.message(label, secure = true)
-                    problem = str(R.string.space_problem_protects, label)
+                    p.offer = protectedOffer(label, secure = true)
+                    problem = if (cannotOpenFullScreen()) protectedPresented(label) else str(R.string.space_problem_protects, label)
                 }
             }
         }
         if (now && !was && p.offer == null) {
             Log.i(PANEL_TAG, "panel ${p.panel.id} $label: black for ${p.black.blackForMs} ms while drawing; offering a DeX window")
-            p.offer = ProtectedOffer.message(label, secure = false)
-            problem = str(R.string.space_problem_looks_protected, label)
+            p.offer = protectedOffer(label, secure = false)
+            problem = if (cannotOpenFullScreen()) protectedPresented(label) else str(R.string.space_problem_looks_protected, label)
         } else if (!p.black.blackLongEnough && p.offer != null) {
             p.offer = null
         }
@@ -5736,11 +6173,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             val dv = hM / bodyH / 2f
             drawOn(lift(PanelCurve.rect(panel, uC - du, v - dv, uC + du, v + dv), depth), viewProj, tex.id, alpha)
         }
-        p.cardTitle.set(listOf(card.title), Color.TRANSPARENT, Look.INK, CARD_TITLE_PX * card.titleScale, centred = true, medium = true)
-        line(p.cardTitle, CARD_LINE_W, CARD_LINE_H, card.titleV, card.titleH, show)
+        p.cardTitle.set(listOf(card.title), Color.TRANSPARENT, Look.INK, CardText.TEXT_PX * card.titleScale, centred = true, medium = true, oneLine = true)
+        line(p.cardTitle, CardText.WIDTH, CardText.ROW_H, card.titleV, card.titleH, show)
         card.detail?.let { d ->
-            p.cardDetail.set(listOf(d), Color.TRANSPARENT, Look.INK_2, CARD_TITLE_PX * card.detailScale, centred = true)
-            line(p.cardDetail, CARD_LINE_W, CARD_LINE_H, card.detailV, card.detailH, show)
+            p.cardDetail.setCardDetail(d, Look.INK_2)
+            line(p.cardDetail, CardText.WIDTH, CardText.DETAIL_H, card.detailV, CardText.detailHeight(card.detailH), show)
         }
         val hit = pointer.hoverOn(panel.id)?.takeIf { it.zone == PanelZone.BODY }
         val tileCount = card.buttons.count { it.app != null }
@@ -5842,7 +6279,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 1.6.29 (Crr66: "the 3D button states On when I am not in 3D"): On only while two eyes are drawn, not the wish.
         val drawing3d = viewPlan?.let { it.draws == com.hayeco.flipspaces.core.spatial.StereoMode.SIDE_BY_SIDE && !it.sameForBothEyes && !it.canvas }
             ?: (store.view == com.hayeco.flipspaces.core.spatial.GlassesView.SBS_3D)
-        launcherGl.draw(xr, viewProj, frameClockMs, rowFix, if (drawing3d) onText else offText)
+        launcherGl.draw(xr, viewProj, frameClockMs, rowFix, drawing3d)
     }
 
     /**
@@ -5877,12 +6314,13 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /**
      * 0.5.37: the Control Center card, painted again only when what it shows or the control under a pointer changes. It
-     * opens with a fade and a rise from 96 % over [com.hayeco.flipspaces.core.spatial.ControlCenter.OPEN_MS], ease out.
+     * opens with a fade and a rise over [com.hayeco.flipspaces.core.spatial.ControlCenter.OPEN_MS], ease out.
      */
     private fun drawControls(viewProj: Mat4, rays: List<com.hayeco.flipspaces.core.spatial.Ray>) {
         val state = controlState()
         val l = com.hayeco.flipspaces.core.spatial.ControlCenterLayout.layout(state)
-        val hotZone = rays.firstNotNullOfOrNull { controls.zoneAt(it, l) }?.takeIf { it.enabled }
+        // The speed bar's middle is part of a larger surface, so it is not lifted out of it.
+        val hotZone = rays.firstNotNullOfOrNull { controls.zoneAt(it, l) }?.takeIf { it.enabled && it.item !is com.hayeco.flipspaces.core.spatial.ControlItem.SpeedBar }
         val w = com.hayeco.flipspaces.core.spatial.ControlCenterLayout.WIDTH_PX.toInt()
         val h = l.heightPx.toInt()
         val tex = controlTexture?.takeIf { it.width == w && it.height == h } ?: CanvasTexture(w, h).also {
@@ -5892,10 +6330,21 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 0.5.71: painted with no control lit, so moving the pointer across the card paints and uploads nothing.
         tex.draw("$state/${com.hayeco.flipspaces.phone.PhoneNotifications.version}") { c -> ControlCenterPainter.paint(c, l, state, null) }
         val t = ((SystemClock.uptimeMillis() - controls.openedAtMs).toFloat() / com.hayeco.flipspaces.core.spatial.ControlCenter.OPEN_MS).coerceIn(0f, 1f)
-        val eased = 1f - (1f - t) * (1f - t) * (1f - t)
-        val scale = 0.96f + 0.04f * eased
+        val eased = Look.EASE_ENTER.at(t)
+        // Unreleased (panel redesign): it comes forward from a little further away as it grows, real depth in side by side
+        // 3D; a page turned settles the same way, only slightly.
+        if (controls.turned) {
+            controls.turned = false
+            controlTurnMs = SystemClock.uptimeMillis()
+        }
+        val turn = Look.EASE_ENTER.at(((SystemClock.uptimeMillis() - controlTurnMs).toFloat() / com.hayeco.flipspaces.core.spatial.ControlCenter.TURN_MS).coerceIn(0f, 1f))
+        val from = com.hayeco.flipspaces.core.spatial.ControlCenter.OPEN_SCALE
+        val scale = (from + (1f - from) * eased) * (0.985f + 0.015f * turn)
         val p = controls.panel(l)
-        val shown = p.copy(widthDeg = p.widthDeg * scale, heightDeg = p.heightDeg * scale)
+        val shown = p.copy(
+            widthDeg = p.widthDeg * scale, heightDeg = p.heightDeg * scale,
+            distanceM = p.distanceM * (1f + com.hayeco.flipspaces.core.spatial.ControlCenter.OPEN_DEPTH * (1f - eased)),
+        )
         drawLabel(tex.id, viewProj * shown.model(), eased)
         // 0.5.71 ("Light on glass"; Mike: "more amazing depth effects"): the control under the pointer rises out of the card
         // toward the eyes, its own pixels drawn again from the card's texture on a lit glass plate, easing in over
@@ -5918,20 +6367,412 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val mPerPx = shown.widthM / wPx
         val zw = (zone.right - zone.left + 2f * pad)
         val zh = (zone.bottom - zone.top + 2f * pad)
-        val radiusPx = when (zone.item) {
-            com.hayeco.flipspaces.core.spatial.ControlItem.Close, com.hayeco.flipspaces.core.spatial.ControlItem.SpeedDown,
-            com.hayeco.flipspaces.core.spatial.ControlItem.SpeedUp, com.hayeco.flipspaces.core.spatial.ControlItem.PageBack -> minOf(zw, zh) / 2f
-            com.hayeco.flipspaces.core.spatial.ControlItem.Recentre, com.hayeco.flipspaces.core.spatial.ControlItem.Power,
-            com.hayeco.flipspaces.core.spatial.ControlItem.NotesGrant, com.hayeco.flipspaces.core.spatial.ControlItem.BtGrant,
-            com.hayeco.flipspaces.core.spatial.ControlItem.WifiAdd, com.hayeco.flipspaces.core.spatial.ControlItem.BtPair,
-            com.hayeco.flipspaces.core.spatial.ControlItem.NotesClearAll -> zh / 2f
-            else -> 30f
-        }
+        val radiusPx = com.hayeco.flipspaces.core.spatial.ControlCenterLayout.radius(zone) + pad
         val r = lift(PanelCurve.rect(shown, u0, v0, u1, v1), CONTROL_LIFT * hotV)
         val round = Rounding(radiusPx * mPerPx, zw * mPerPx, zh * mPerPx)
         drawTexture(tex.id, viewProj * r.model, eased, subTexture(u0, v0, u1, v1), shape = r, round = round)
         colorOn(r, viewProj, look(Look.INK, 0.10f * hotV * eased), round.copy(rimArgb = Look.alpha(Look.RIM_FOCUS, hotV * eased), rimM = rimWidthM(shown)))
     }
+
+    // ---- Unreleased (John Davis: "a virtual keyboard ( possibly resizable ) that would accept hand gestures and or using
+    // the cursor for input"): the spatial keyboard ([SpaceKeyboard]) ----
+
+    private val keyboardKeys by lazy { SpaceKeyboardKeys() }
+
+    /** A window's keyboard waits behind the launcher and the Control Center; the search's shows over the launcher. */
+    private val keyboardShown: Boolean get() = keyboard.isOpen && !controls.isOpen && launcher.isOpen == keyboard.forLauncher
+
+    private fun keyboardTakes(ray: com.hayeco.flipspaces.core.spatial.Ray): Boolean = keyboardShown && keyboard.covers(ray)
+
+    /** The window's keyboard was open when the launcher's search took it over: it comes back with the window. */
+    private var keyboardAfterLauncher = false
+
+    private fun openKeyboard(why: String) {
+        val search = launcher.isOpen
+        if (keyboard.isOpen && keyboard.forLauncher == search) return
+        if (search) keyboardAfterLauncher = keyboard.isOpen
+        keyboard.arrangement = store.spatialKeyboardArrangement
+        keyboard.widthDeg = store.spatialKeyboardWidthDeg
+        keyboard.nearness = store.spatialKeyboardNearness
+        fieldWatch = null
+        // Somewhere to type: the front window, when none has been pressed yet.
+        if (!search && focusedPanelId == null) layout.panels.lastOrNull()?.let { focus(it.id) }
+        keyboard.open(keyboardDock(search), SystemClock.uptimeMillis(), search)
+        SpaceSession.haptic(com.hayeco.flipspaces.core.pointer.PadHaptic.KEYBOARD_KEY)
+        Log.i(tag, "spatial keyboard opened ($why): ${keyboard.arrangement}, %.0f deg wide at %.2f m, ${if (search) "for the launcher's search" else "for ${keyboardWindow()?.label ?: "no window"}"}".format(java.util.Locale.ROOT, keyboard.widthDeg, keyboard.place.distanceM))
+    }
+
+    /** The window the keyboard was typing into at the last frame: a press on another window has moved the focus by now. */
+    private var keyboardUnder: Int? = null
+
+    /**
+     * 1.9.1 (John Davis: "ability to trigger keyboard under each window"): a window's Keyboard button. It opens the keyboard
+     * under that window, brings it over from another one, pinned or not, or puts it away. The Control Center's button, which
+     * is whether text fields bring it up, stays as it is.
+     */
+    private fun keyboardButton(id: Int) {
+        val label = panels[id]?.panel?.label ?: return
+        when {
+            !keyboard.isOpen -> openKeyboard("$label's Keyboard button")
+            keyboardUnder == id -> closeKeyboard("$label's Keyboard button")
+            else -> {
+                keyboard.unpin()
+                Log.i(tag, "spatial keyboard brought under $label by its Keyboard button")
+            }
+        }
+    }
+
+    private fun closeKeyboard(why: String) {
+        if (!keyboard.isOpen) return
+        keyboard.close()
+        keyboardClosed(why)
+    }
+
+    private fun keyboardClosed(why: String) {
+        keyboardAfterLauncher = false
+        Log.i(tag, "spatial keyboard closed ($why)")
+    }
+
+    private fun keyboardWindow(): SpacePanel? = focusedPanelId?.let { layout.panel(it) }
+
+    private fun keyboardDock(search: Boolean): com.hayeco.flipspaces.core.spatial.KeyboardPlace {
+        // Where the picture stands still or comes after the head, looking down does not bring the keyboard into view.
+        val follows = follow.mode == com.hayeco.flipspaces.core.spatial.FollowMode.SMOOTH_FOLLOW
+        val fixed = if ((ultrawide && !roomHeldCanvas) || GlassesDisplayControl.holdHeadLocked || follows || !HeadTracker.tracking) {
+            val (yaw, pitch) = if (follows && !ultrawide) Angles.of(HeadView.pose(null, manualYaw).forward).let { it.yawDeg to it.pitchDeg } else gaze()
+            KeyboardDock.View(yaw, pitch, frustum.horizontalFovDeg, frustum.verticalFovDeg)
+        } else {
+            null
+        }
+        if (search) return KeyboardDock.overLauncher(xr.placement, keyboard.heightDeg, fixed, keyboard.nearness)
+        val (yaw, pitch) = gaze()
+        return KeyboardDock.place(keyboardWindow(), yaw, pitch, keyboard.widthDeg, keyboard.heightDeg, fixed, keyboard.nearness)
+    }
+
+    /** The Control Center's button and the Menu's switch: the keyboard in the glasses is the one in use, shown or not. */
+    private var keyboardOn = store.spatialKeyboard
+
+    private fun keyboardSwitched(on: Boolean) {
+        keyboardOn = on
+        store.spatialKeyboard = on
+        fieldWatch = null
+        Log.i(tag, "spatial keyboard ${if (on) "on: it comes back at the next text field" else "off: text fields use the phone's"}")
+    }
+
+    private fun keyboardAt(): String = keyboard.place.let { "yaw %.1f, pitch %.1f, %.2f m".format(java.util.Locale.ROOT, it.yawDeg, it.pitchDeg, it.distanceM) }
+
+    /** The trackpad pushes, pulls or sizes it: carried, or with the cursor on it. Kept and logged once it stops ([stepKeyboard]). */
+    private var keyboardSettleAtMs = 0L
+
+    private fun keyboardCard(input: com.hayeco.flipspaces.core.spatial.CardInput) {
+        when (input) {
+            is com.hayeco.flipspaces.core.spatial.CardInput.Push -> keyboard.push(input.dy)
+            is com.hayeco.flipspaces.core.spatial.CardInput.Scale -> keyboard.scale(input.ratio)
+            is com.hayeco.flipspaces.core.spatial.CardInput.Step -> keyboard.step(input.further, input.step)
+        }
+        keyboardSettleAtMs = SystemClock.uptimeMillis() + KEYBOARD_SETTLE_MS
+    }
+
+    /**
+     * Unreleased (Mike, 23 Dec 2026: "it will come back next time the user goes into an input field"): after a tap in a window
+     * or a window coming to the front, Android is asked a few times whether an app there wants a keyboard
+     * ([com.hayeco.flipspaces.core.spatial.TextFieldProbe]).
+     */
+    private class FieldWatch(val panelId: Int, val displayId: Int, val askFromMs: Long, val sinceMs: Long, val why: String) {
+        var asked = 0
+        var waiting = false
+    }
+
+    private var fieldWatch: FieldWatch? = null
+
+    /** False once this Android's answer could not be read: text fields then bring up the phone's keyboard, as before. */
+    private var fieldsReadable = true
+
+    private fun watchForField(p: PanelGl, why: String) {
+        if (!keyboardOn || !fieldsReadable || keyboard.isOpen || launcher.isOpen) return
+        // A PC's picture has no text fields Android knows of.
+        if (com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(p.panel.activityName) >= 0) return
+        val display = p.displayId ?: return
+        // An app may ask before the finger's lift is through; and a second tap keeps looking for the first one's answer.
+        val since = SystemClock.uptimeMillis() - FIELD_BEFORE_MS
+        val before = fieldWatch?.takeIf { it.displayId == display }
+        fieldWatch = FieldWatch(p.panel.id, display, before?.askFromMs ?: since, SystemClock.uptimeMillis(), why)
+    }
+
+    private fun stepFieldWatch(nowMs: Long) {
+        val w = fieldWatch ?: return
+        if (keyboard.isOpen || launcher.isOpen || controls.isOpen || panels[w.panelId]?.displayId != w.displayId) {
+            fieldWatch = null
+            return
+        }
+        if (w.waiting) return
+        if (w.asked == FIELD_CHECKS_MS.size) {
+            fieldWatch = null
+            return
+        }
+        if (nowMs - w.sinceMs < FIELD_CHECKS_MS[w.asked]) return
+        w.asked++
+        w.waiting = true
+        PanelHost.textField(w.displayId, w.askFromMs) { reply ->
+            onGl {
+                w.waiting = false
+                if (fieldWatch !== w) return@onGl
+                when (com.hayeco.flipspaces.core.spatial.TextFieldProbe.Answer.of(reply)) {
+                    com.hayeco.flipspaces.core.spatial.TextFieldProbe.Answer.WANTED -> {
+                        fieldWatch = null
+                        if (focusedPanelId == w.panelId) openKeyboard("a text field in ${panels[w.panelId]?.panel?.label}, ${w.why}")
+                    }
+                    com.hayeco.flipspaces.core.spatial.TextFieldProbe.Answer.NOT_WANTED -> Unit
+                    null -> Log.w(tag, "text field check: $reply")
+                    com.hayeco.flipspaces.core.spatial.TextFieldProbe.Answer.UNREADABLE -> {
+                        fieldWatch = null
+                        fieldsReadable = false
+                        Log.w(tag, "this Android doesn't say when a text field wants a keyboard: they bring up the phone's keyboard while the spatial one is closed")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Each frame: the pointers over it, its held keys, and its place by the window typed into. */
+    private fun stepKeyboard(nowMs: Long) {
+        if (keyboard.isOpen && keyboard.forLauncher && !launcher.isOpen) {
+            val back = keyboardAfterLauncher
+            closeKeyboard("the launcher closed")
+            if (back) openKeyboard("back after the launcher's search")
+        }
+        keyboardUnder = focusedPanelId.takeIf { keyboard.isOpen && !keyboard.forLauncher }
+        phoneKeyboardPolicy()
+        stepFieldWatch(nowMs)
+        if (keyboardSettleAtMs != 0L && nowMs >= keyboardSettleAtMs) {
+            keyboardSettleAtMs = 0L
+            keyboardActions(keyboard.settle())
+        }
+        if (!keyboardShown) return
+        keyboard.typeable = if (keyboardWindow()?.let { com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(it.activityName) >= 0 } == true) NO_ACCENTS else keyboardKeys::canType
+        val rays = ArrayList<Pair<Int, com.hayeco.flipspaces.core.spatial.Ray>>(2)
+        for (side in pointer.activeHands) pointer.ray(head, side)?.let { rays += launcherSource(side) to it }
+        if (rays.isEmpty() && !pointer.hoverSuspended) rays += 0 to pointer.ray(head)
+        keyboard.hover(rays)
+        // With no window to go to, it stays where it opened.
+        val dock = if (keyboard.forLauncher || keyboardWindow() != null) keyboardDock(keyboard.forLauncher) else null
+        keyboardActions(keyboard.frame(nowMs, dock))
+    }
+
+    /** The displays whose text fields bring up no phone keyboard now: this one is up for them, or comes when they are tapped. */
+    private val quietDisplays = HashSet<Int>()
+
+    private fun phoneKeyboardPolicy() {
+        val quiet = (keyboard.isOpen && !keyboard.forLauncher) || (keyboardOn && fieldsReadable)
+        if (!quiet && quietDisplays.isEmpty()) return
+        val open = panels.values.mapNotNull { it.displayId }.toSet()
+        quietDisplays.retainAll(open)
+        if (quiet) {
+            for (id in open) if (quietDisplays.add(id)) PanelHost.phoneKeyboard(id, on = false)
+        } else {
+            quietDisplays.forEach { PanelHost.phoneKeyboard(it, on = true) }
+            quietDisplays.clear()
+        }
+    }
+
+    private fun keyboardActions(actions: List<KeyboardAction>) {
+        for (a in actions) when (a) {
+            KeyboardAction.Tick -> {
+                SpaceSession.haptic(com.hayeco.flipspaces.core.pointer.PadHaptic.KEYBOARD_KEY)
+                // Heard as the phone's own keys are, when its touch sounds are on.
+                audio?.playSoundEffect(android.media.AudioManager.FX_KEYPRESS_STANDARD)
+            }
+            is KeyboardAction.Type -> if (keyboard.forLauncher) xr.type(a.text) else keyboardSend(keyboardKeys.type(a.text))
+            is KeyboardAction.Replace -> keyboardKeys.type(a.text)?.let { keyboardSend(keyboardKeys.press(SpaceKey.Plain.BACKSPACE, emptySet()) + it) }
+            is KeyboardAction.Press -> if (keyboard.forLauncher) keyboardSearch(a.key) else keyboardSend(keyboardKeys.press(a.key, a.mods))
+            KeyboardAction.WinAlone -> if (!keyboard.forLauncher) keyboardSend(com.hayeco.flipspaces.ShortcutKeys.alone(com.hayeco.flipspaces.ShortcutKeys.Mod.WIN))
+            KeyboardAction.UsePhone -> {
+                keyboardSwitched(false)
+                closeKeyboard("its phone button")
+                SpaceSession.keyboardWanted.incrementAndGet()
+                spaceNotice = str(R.string.space_kb_phone)
+                spaceNoticeUntilMs = SystemClock.uptimeMillis() + 4_000L
+            }
+            KeyboardAction.Closed -> keyboardClosed("its close button")
+            is KeyboardAction.Pinned -> Log.i(tag, "spatial keyboard ${if (a.on) "pinned at yaw %.1f, pitch %.1f".format(java.util.Locale.ROOT, keyboard.place.yawDeg, keyboard.place.pitchDeg) else "back to its window"}")
+            is KeyboardAction.Arranged -> store.spatialKeyboardArrangement = a.arrangement
+            is KeyboardAction.Resized -> {
+                store.spatialKeyboardWidthDeg = a.widthDeg
+                Log.i(tag, "spatial keyboard %.0f deg wide".format(java.util.Locale.ROOT, a.widthDeg))
+            }
+            is KeyboardAction.Distanced -> {
+                store.spatialKeyboardNearness = a.nearness
+                Log.i(tag, "spatial keyboard put %.2f m away, %.2f of its own distance".format(java.util.Locale.ROOT, a.distanceM, a.nearness))
+            }
+        }
+    }
+
+    private val audio by lazy { context.getSystemService(android.media.AudioManager::class.java) }
+
+    private fun keyboardSend(keys: List<com.hayeco.flipspaces.ShortcutKeys.Key>?) {
+        val t = SystemClock.uptimeMillis()
+        keys?.forEach { panelKey(SpaceCommand.PanelKey(it.action, it.keyCode, it.metaState, 0, t)) }
+    }
+
+    /** A key that is not a character, on the launcher's search. */
+    private fun keyboardSearch(key: SpaceKey) {
+        val nav = when (key) {
+            SpaceKey.Plain.SPACE -> return xr.type(' ')
+            SpaceKey.Plain.BACKSPACE -> return xr.backspace()
+            SpaceKey.Plain.ENTER -> com.hayeco.flipspaces.core.spatial.LauncherKey.ENTER
+            SpaceKey.Plain.ESCAPE -> com.hayeco.flipspaces.core.spatial.LauncherKey.ESCAPE
+            SpaceKey.Plain.LEFT -> com.hayeco.flipspaces.core.spatial.LauncherKey.LEFT
+            SpaceKey.Plain.RIGHT -> com.hayeco.flipspaces.core.spatial.LauncherKey.RIGHT
+            SpaceKey.Plain.UP -> com.hayeco.flipspaces.core.spatial.LauncherKey.UP
+            SpaceKey.Plain.DOWN -> com.hayeco.flipspaces.core.spatial.LauncherKey.DOWN
+            else -> return
+        }
+        launcherActions(xr.key(nav, SystemClock.uptimeMillis()))
+    }
+
+    /** The card's pictures: one with the small letters, one with the capitals, kept so Shift only swaps them; and the header. */
+    private val keyboardFaces = arrayOfNulls<CanvasTexture>(2)
+    private var keyboardHeader: CanvasTexture? = null
+    private var keyboardAccents: CanvasTexture? = null
+    private val keyboardLook = LookTween(Look.ENTER_MS, Look.EXIT_MS)
+
+    /** The light on each item that is, or just was, under a pointer or a press. */
+    private val keyboardHot = HashMap<KeyboardZone, LookTween>()
+    private val keyboardHit = HashMap<KeyboardZone, LookTween>()
+
+    private fun releaseKeyboardTextures() {
+        for (i in keyboardFaces.indices) {
+            keyboardFaces[i]?.release()
+            keyboardFaces[i] = null
+        }
+        keyboardHeader?.release()
+        keyboardHeader = null
+        keyboardAccents?.release()
+        keyboardAccents = null
+        keyboardHot.clear()
+        keyboardHit.clear()
+    }
+
+    private fun drawKeyboard(eyeViewProj: Mat4) {
+        val first = eyePass == 0
+        val alpha = if (first) keyboardLook.at(keyboardShown, frameClockMs) else keyboardLook.value
+        if (alpha < 0.01f) {
+            // Closed and faded out: its pictures are let go (hidden behind the launcher, they are kept).
+            if (first && !keyboard.isOpen && keyboardHeader != null) releaseKeyboardTextures()
+            return
+        }
+        val l = keyboard.layout
+        val w = KeyboardLayout.WIDTH_PX.toInt()
+        val h = KeyboardLayout.HEIGHT_PX.toInt()
+        val shift = keyboard.shift
+        val capitals = keyboard.capitals
+        fun face(upper: Boolean, signs: Boolean, letters: Boolean): CanvasTexture {
+            val slot = if (upper) 1 else 0
+            val t = keyboardFaces[slot] ?: CanvasTexture(w, h).also { keyboardFaces[slot] = it }
+            t.draw("${l.arrangement}/$signs/$letters") { c -> SpaceKeyboardPainter.paint(c, l, signs, letters) }
+            return t
+        }
+        val tex = face(shift, shift, capitals)
+        // The other face is painted once the card has arrived, so the first Shift is as quick as the next.
+        if (first && alpha > 0.99f) face(!shift, !shift, keyboard.caps == shift)
+        val window = keyboardWindow()
+        val title = SpaceKeyboardPainter.title(keyboard.forLauncher, window?.label)
+        val ready = keyboard.forLauncher || window != null
+        val head = keyboardHeader ?: CanvasTexture(w, KeyboardLayout.HEADER_H.toInt()).also { keyboardHeader = it }
+        head.draw("$title/$ready/${keyboard.pinned}") { c -> SpaceKeyboardPainter.paintHeader(c, l, title, ready, keyboard.pinned) }
+
+        // It comes up from a little further away, as the Control Center does.
+        val p = keyboard.panel()
+        val scale = Look.ENTER_SCALE + (1f - Look.ENTER_SCALE) * alpha
+        val shown = p.copy(widthDeg = p.widthDeg * scale, heightDeg = p.heightDeg * scale, distanceM = p.distanceM * (1f + 0.06f * (1f - alpha)))
+        val viewProj = comfortViewProj(eyeViewProj, shown.distanceM)
+        val hPx = KeyboardLayout.HEIGHT_PX
+        val wPx = KeyboardLayout.WIDTH_PX
+        val m = shown.widthM / wPx
+        val rimM = rimWidthM(shown)
+        drawLabel(tex.id, viewProj * shown.model(), alpha)
+        drawLabel(head.id, viewProj * PanelCurve.rect(shown, 0f, 0f, 1f, KeyboardLayout.HEADER_H / hPx).model, alpha)
+
+        fun quad(r: android.graphics.RectF, share: Float) = lift(PanelCurve.rect(shown, r.left / wPx, r.top / hPx, r.right / wPx, r.bottom / hPx), share)
+        fun round(r: android.graphics.RectF, radius: Float) = Rounding(radius * m, r.width() * m, r.height() * m)
+
+        // What holds: Shift, Ctrl, Alt and Win while they wait for a key, Caps Lock while it is on.
+        for (z in l.keys) {
+            val key = (z.item as KeyboardItem.Key).key
+            if ((key is SpaceKey.Mod && key.mod in keyboard.mods) || (key == SpaceKey.CapsLock && keyboard.caps)) {
+                val r = SpaceKeyboardPainter.keyRect(z)
+                colorOn(quad(r, 0f), viewProj, look(Look.ACCENT, 0.55f * alpha), round(r, KeyboardLayout.KEY_RADIUS).copy(rimArgb = Look.alpha(Look.ACCENT_INK, 0.9f * alpha), rimM = rimM))
+            }
+        }
+
+        // The key under a pointer rises toward the eyes on a lit plate; a press lights it in the accent and lets go slowly.
+        val hovered = if (keyboardShown) keyboard.hovered else emptyList()
+        if (first) {
+            for (z in hovered) {
+                keyboardHot.getOrPut(z) { LookTween() }
+                if (keyboard.pressed(z.item)) keyboardHit.getOrPut(z) { LookTween(KEY_LIGHT_MS, KEY_DARK_MS) }
+            }
+        }
+        val faded = if (first) ArrayList<KeyboardZone>() else null
+        for ((z, look) in keyboardHot) {
+            val hot = if (first) look.at(z in hovered, frameClockMs) else look.value
+            val press = keyboardHit[z]
+            val hit = if (press == null) 0f else if (first) press.at(keyboardShown && keyboard.pressed(z.item), frameClockMs) else press.value
+            if (hot < 0.01f && hit < 0.01f) {
+                if (z !in hovered) faded?.add(z)
+                continue
+            }
+            val key = z.item is KeyboardItem.Key
+            when (z.item) {
+                KeyboardItem.Move -> {
+                    // The header's bar brightens: this is what carries it.
+                    val r = android.graphics.RectF(wPx / 2f - 95f, KeyboardLayout.HEADER_H / 2f - 2.5f, wPx / 2f + 95f, KeyboardLayout.HEADER_H / 2f + 6.5f)
+                    colorOn(quad(r, 0f), viewProj, look(if (hit > 0.5f) Look.ACCENT else Look.INK, 0.9f * hot * alpha), round(r, 4.5f))
+                    continue
+                }
+                KeyboardItem.Resize -> {
+                    drawDisc(viewProj, PanelCurve.point(shown, 0.5f - 24f / wPx, -0.5f + 24f / hPx) * (1f - 0.004f), 1.6f + 0.6f * hit, look(if (hit > 0.5f) Look.ACCENT else Look.INK, 0.6f * hot * alpha), GlKit.CIRCLE_GLOW)
+                    continue
+                }
+                else -> Unit
+            }
+            val r = if (key) SpaceKeyboardPainter.keyRect(z) else android.graphics.RectF(z.left, z.top, z.right, z.bottom)
+            val radius = if (key) KeyboardLayout.KEY_RADIUS else r.width() / 2f
+            // Pressed, it goes back down.
+            val at = quad(r, CONTROL_LIFT * hot * (1f - 0.8f * hit))
+            val edge = round(r, radius)
+            if (key) drawTexture(tex.id, viewProj * at.model, alpha, subTexture(r.left / wPx, r.top / hPx, r.right / wPx, r.bottom / hPx), shape = at, round = edge)
+            if (hot > 0.01f) colorOn(at, viewProj, look(Look.INK, 0.12f * hot * alpha), edge.copy(rimArgb = Look.alpha(Look.RIM_FOCUS, hot * alpha), rimM = rimM))
+            if (hit > 0.01f) colorOn(at, viewProj, look(Look.ACCENT, 0.5f * hit * alpha), edge.copy(rimArgb = Look.alpha(Look.ACCENT_INK, hit * alpha), rimM = rimM))
+        }
+        faded?.forEach {
+            keyboardHot.remove(it)
+            keyboardHit.remove(it)
+        }
+        drawKeyboardAccents(shown, viewProj, alpha, m, rimM)
+    }
+
+    /** The accents over a held letter, nearer than the keys. */
+    private fun drawKeyboardAccents(shown: SpacePanel, viewProj: Mat4, alpha: Float, m: Float, rimM: Float) {
+        val strip = keyboard.accents ?: return
+        val wPx = KeyboardLayout.WIDTH_PX
+        val hPx = KeyboardLayout.HEIGHT_PX
+        val width = (strip.right - strip.left).toInt()
+        val tex = keyboardAccents?.takeIf { it.width == width } ?: CanvasTexture(width, KeyboardLayout.ACCENT_H.toInt()).also {
+            keyboardAccents?.release()
+            keyboardAccents = it
+        }
+        tex.draw(strip.chars.joinToString("")) { c -> SpaceKeyboardPainter.paintAccents(c, strip) }
+        val at = lift(PanelCurve.rect(shown, strip.left / wPx, strip.top / hPx, strip.right / wPx, strip.bottom / hPx), CONTROL_LIFT)
+        drawLabel(tex.id, viewProj * at.model, alpha)
+        val i = strip.picked ?: return
+        val left = strip.left + i * KeyboardLayout.ACCENT_W + 6f
+        val cell = lift(PanelCurve.rect(shown, left / wPx, (strip.top + 6f) / hPx, (left + KeyboardLayout.ACCENT_W - 12f) / wPx, (strip.bottom - 6f) / hPx), CONTROL_LIFT)
+        colorOn(cell, viewProj, look(Look.ACCENT, 0.5f * alpha), Rounding(22f * m, (KeyboardLayout.ACCENT_W - 12f) * m, (KeyboardLayout.ACCENT_H - 12f) * m, Look.alpha(Look.ACCENT_INK, alpha), rimM))
+    }
+
+    /** When the Control Center's page last turned, for the new page's motion. */
+    private var controlTurnMs = 0L
 
     private val controlDim = LookTween(Look.ENTER_MS, Look.EXIT_MS)
 
@@ -6074,7 +6915,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             val colour = if (active) Look.ACCENT else Look.INK
             // 0.5.17: the reticle: 2.5 m out over nothing, a hover ring tweening in over
             // 0.15 s from 0.6 of its size, 0.7 while pressed.
-            val look = if (eyePass == 0) reticle.at(hover != null, pointer.pressing, frameClockMs).also { reticleLook = it } else reticleLook
+            // 1.6.91 (Crr66, 14 Dec 2026: over YouTube "an extra white ring with black borders are added. For me the circle
+            // with black border would be enough"): the ring is for buttons, the Move pill and the grab band, not a window's own
+            // content, where the window's app shows what can be pressed.
+            val ringOver = hover != null && hover.zone != PanelZone.BODY
+            val look = if (eyePass == 0) reticle.at(ringOver, pointer.pressing, frameClockMs).also { reticleLook = it } else reticleLook
             // 0.5.20: in front of whatever it covers, the launcher and menus included ([CursorDepth]).
             val at = cursorPoint(ray, hover?.distance, com.hayeco.flipspaces.core.spatial.ReticleAnim.DEFAULT_DISTANCE_M) * (1f - liftUnder(hover))
             // 0.5.26: on a close window, at the same comfortable convergence as the window.
@@ -6156,6 +7001,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      */
     private fun cursorPoint(ray: com.hayeco.flipspaces.core.spatial.Ray, hoverM: Float?, defaultM: Float): Vec3 {
         val menuOpen = controls.isOpen || launcher.isOpen
+        // Unreleased: on the spatial keyboard, as near as a hovered key rises, so in 3D it is never behind one.
+        if (keyboardTakes(ray)) {
+            val t = PanelCurve.intersect(ray, keyboard.panel())?.t
+            if (t != null) return headPos + (ray.at(t) - headPos) * (1f - CONTROL_LIFT - 0.004f)
+        }
         // 0.5.39 (Mike, vc59: with the Control Center at 1.8 m "the cursor dot is hovering far in front of the panel"): over
         // the Control Center the dot sits on its surface where the ray meets it, not at the launcher's 1 m.
         if (controls.isOpen && !launcher.isOpen) {
@@ -6377,8 +7227,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun drawLabel(texture: Int, mvp: Mat4, alpha: Float) = drawTexture(texture, mvp, alpha, GlKit.FLIP_Y)
 
     /** 0.5.13: [footprint] draws through the four-tap footprint filter (panel pictures at about 1.4 texels a pixel). */
-    private fun drawTexture(texture: Int, mvp: Mat4, alpha: Float, texMatrix: FloatArray, footprint: Boolean = false, shape: PanelCurve.Rect? = null, round: Rounding? = null) {
-        val prog = if (footprint) GlKit.footprint else GlKit.flat
+    private fun drawTexture(texture: Int, mvp: Mat4, alpha: Float, texMatrix: FloatArray, footprint: Boolean = false, shape: PanelCurve.Rect? = null, round: Rounding? = null, depthOf: Int? = null) {
+        val prog = depthOf?.let { depthProgram(it, footprint) } ?: if (footprint) GlKit.footprint else GlKit.flat
         GLES30.glUseProgram(prog.id)
         GlKit.applyRow(prog, rowFix)
         round?.let {
@@ -6411,8 +7261,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     /** 0.5.19: a window's rectangle ([PanelCurve.rect]), on its curve when it is curved: a label or picture. */
-    private fun drawOn(r: PanelCurve.Rect, viewProj: Mat4, texture: Int, alpha: Float, texMatrix: FloatArray = GlKit.FLIP_Y, footprint: Boolean = false, round: Rounding? = null) =
-        drawTexture(texture, viewProj * r.model, alpha, texMatrix, footprint, r, round)
+    private fun drawOn(r: PanelCurve.Rect, viewProj: Mat4, texture: Int, alpha: Float, texMatrix: FloatArray = GlKit.FLIP_Y, footprint: Boolean = false, round: Rounding? = null, depthOf: Int? = null) =
+        drawTexture(texture, viewProj * r.model, alpha, texMatrix, footprint, r, round, depthOf)
 
     /** 0.5.19: a window's rectangle in one colour, on its curve. */
     private fun colorOn(r: PanelCurve.Rect, viewProj: Mat4, rgba: FloatArray, round: Rounding? = null) = drawColor(viewProj * r.model, rgba, circle = false, shape = r, round = round)
@@ -6550,6 +7400,7 @@ private const val POINTER_NOTICE_MS = 5_000L
 
 /** 0.5.26: the late warp's pass in the gpu passes line. */
 private const val WARP_PASS = 4
+private const val WALLPAPER_PASS = 5
 
 /** 0.5.27: the late warp's one reason that may flip frame to frame, held by [com.hayeco.flipspaces.core.spatial.LateWarpGate]. */
 private const val LATE_DRAW_OFF = "the late draw is off"
@@ -6559,6 +7410,9 @@ private const val PIN_NOTICE_MS = 2_000L
 
 /** 0.5.22: the first read of what an app asks for, after its launch or a new display size. */
 private const val SHAPE_AFTER_LAUNCH_MS = 1_500L
+
+/** Unreleased (Crr66): what a Fit video window's app asks for is read this soon after a Back. */
+private const val FIT_BACK_SHAPE_MS = 400L
 
 /** 0.5.21: the least time between two reads of what the apps ask for, over every window (each read is a dumpsys). */
 private const val SHAPE_GAP_MS = 2_000L
@@ -6597,6 +7451,8 @@ private const val CONTROL_DIM = 0.3f
 /** 5 Dec 2026: the cursor's dark outline, beyond each mark's edge as a share of its size, and how dark ([SpaceRenderer.drawOutline]). */
 private const val OUTLINE_OUT = 0.22f
 private const val OUTLINE_ALPHA = 0.85f
+/** Unreleased (Crr66): bind tries with no panel service before the window says it is not answering (1+2+4+8 s waits). */
+private const val SERVICE_STUCK_TRIES = 4
 private const val CURSOR_DOT = 0.62f
 private const val CURSOR_DOT_CORE = 0.74f
 private const val CURSOR_RING = 1.45f
@@ -6619,10 +7475,7 @@ private const val OFFER_CROSS = 0.12f
 /** The App closed card's texture height, a whole panel's at 1024 px across. */
 private const val CARD_HEIGHT_PX = 576
 
-/** 0.5.69: a card's text line and pill button label textures, and their text sizes, px ([SpaceRenderer.drawCard]). */
-private const val CARD_LINE_W = 1024
-private const val CARD_LINE_H = 96
-private const val CARD_TITLE_PX = 58f
+/** 0.5.69: a card's pill button label textures, and their text size, px ([SpaceRenderer.drawCard]; its text is [CardText]). */
 private const val CARD_BUTTON_W = 512
 private const val CARD_BUTTON_H = 96
 private const val CARD_BUTTON_PX = 52f
@@ -6746,6 +7599,7 @@ internal class DirectAimSmoother {
         glide.glideShare = t.glideShare
         glide.maxGlideMs = t.maxGlideMs
         glide.staleMs = t.staleMs
+        glide.evenArrivals = SpaceSession.handsOnCpu
         if (glide.isNew(sampleMs)) {
             val a = com.hayeco.flipspaces.core.spatial.Angles.of(room)
             val scale = if (closing) t.pinchDamp else 1f
@@ -6758,3 +7612,17 @@ internal class DirectAimSmoother {
         return com.hayeco.flipspaces.core.spatial.Vec3(xyz[0], xyz[1], xyz[2]).normalized()
     }
 }
+
+/** Unreleased: after the trackpad's last push of the spatial keyboard, its distance is kept. */
+private const val KEYBOARD_SETTLE_MS = 400L
+
+/** Unreleased: how long after a tap Android is asked whether an app wants a keyboard: apps answer at their own pace. */
+private const val FIELD_BEFORE_MS = 300L
+private val FIELD_CHECKS_MS = longArrayOf(250L, 800L, 1_800L)
+
+/** Unreleased: a spatial keyboard key's light on a press: up at once, down slowly enough to be seen. */
+private const val KEY_LIGHT_MS = 30L
+private const val KEY_DARK_MS = 220L
+
+/** No accents while typing into a PC screen: the Alt that makes them would reach the PC. */
+private val NO_ACCENTS: (Char) -> Boolean = { false }

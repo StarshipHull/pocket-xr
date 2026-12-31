@@ -41,7 +41,7 @@ class TrackpadMenu126Test {
                 m.name == "hashCode" -> System.identityHashCode(proxy)
                 m.name == "toString" -> "test host"
                 m.name in answers -> answers[m.name]
-                m.name == "focusedTextSize" || m.name == "focusedSideBySide" || m.name == "focusedSwipeScroll" || m.name == "focusedShape" -> null
+                m.name == "focusedTextSize" || m.name == "focusedAi3d" || m.name == "focusedSideBySide" || m.name == "focusedSwipeScroll" || m.name == "focusedShape" -> null
                 t == java.lang.Boolean.TYPE -> false
                 t == Integer.TYPE -> 0
                 t == java.lang.Float.TYPE -> 0f
@@ -64,7 +64,7 @@ class TrackpadMenu126Test {
     @Test
     fun theQuickTilesComeFirstInTheModelsOrder() {
         val screen = menu(session)
-        assertEquals(listOf("steady", "pocket_mode", "game_keys", "control_center", "record", "wallpaper", "phone_home", "settings"), tiles(screen))
+        assertEquals(listOf("control_center", "pocket_mode", "steady", "game_keys", "record", "wallpaper", "phone_home", "settings"), tiles(screen))
         val tags = screen.menuRowTags()
         assertTrue("tiles before the sections", tags.indexOfFirst { it.startsWith(PadScreen.MENU_TILE) } < tags.indexOfFirst { it.startsWith("menu:section:") })
     }

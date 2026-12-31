@@ -44,10 +44,11 @@ object TrackpadMenu {
         // 1.6.75 (a YouTube viewer set everything up, saw only the trackpad and could not find how to start the Space):
         // first of all while the glasses are in and the Space is not up, so the one thing missing is the first thing seen.
         OPEN_SPACE(Section.QUICK),
-        STEADY(Section.QUICK),
-        POCKET_MODE(Section.QUICK),
-        GAME_KEYS(Section.QUICK),
+        // Unreleased (panel redesign, Mike, 23 Dec 2026): the Control Center and Pocket mode next, as large buttons ([MAIN]).
         CONTROL_CENTER(Section.QUICK),
+        POCKET_MODE(Section.QUICK),
+        STEADY(Section.QUICK),
+        GAME_KEYS(Section.QUICK),
         RECORD(Section.QUICK),
         UNLOCK(Section.QUICK),
         // 1.6.75 (Mike: wallpapers should be far easier to find): the picker one tap away, not under Spatial windows.
@@ -59,6 +60,7 @@ object TrackpadMenu {
         TEXT_SIZE(Section.THIS_WINDOW),
         // 1.3.3: one tap to a common shape ([com.hayeco.flipspaces.core.spatial.WindowShape]).
         SHAPE(Section.THIS_WINDOW),
+        AI_3D(Section.THIS_WINDOW),
         SIDE_BY_SIDE(Section.THIS_WINDOW),
         // Unreleased (discussion 303): half or full side by side, while the window shows Side by side 3D.
         SIDE_BY_SIDE_FORMAT(Section.THIS_WINDOW),
@@ -74,6 +76,9 @@ object TrackpadMenu {
         ADJUST_ALL(Section.SPACE),
         PRESETS(Section.SPACE),
 
+        // Unreleased (John Davis: a toggle for the "traditional or AR keyboard"): the spatial keyboard
+        // ([com.hayeco.flipspaces.core.spatial.SpaceKeyboard]) in place of the phone's.
+        SPATIAL_KEYBOARD(Section.TRACKPAD),
         CURSOR_SPEED(Section.TRACKPAD),
         SCROLL_SPEED(Section.TRACKPAD),
         STRIP_SPEED(Section.TRACKPAD),
@@ -91,6 +96,8 @@ object TrackpadMenu {
         SNAP_WINDOWS(Section.WINDOWS_GLASSES),
         NEW_INSTANCE(Section.WINDOWS_GLASSES),
         NEW_WINDOWS_CURVE(Section.WINDOWS_GLASSES),
+        // Unreleased (John Davis): Immersive's big screen flat, under the new windows' curve.
+        IMMERSIVE_FLAT(Section.WINDOWS_GLASSES),
         GLASSES_CHECK(Section.WINDOWS_GLASSES),
         // Unreleased (the Beam Pro tester): "Open on the glasses when plugged in" ([com.hayeco.flipspaces.core.OpenOnPlugIn]).
         OPEN_ON_PLUG_IN(Section.WINDOWS_GLASSES),
@@ -105,8 +112,8 @@ object TrackpadMenu {
         RATE(Section.HELP),
         // 1.6.38 (Mike, 28 Nov 2026): the trackpad's button guide again ([ButtonGuide]); the open phone's buttons only.
         BUTTON_GUIDE(Section.HELP),
-        // PC screens: an old phone at home as the PC's wake relay ([com.hayeco.flipspaces.pcscreen.WakeRelayService]).
-        WAKE_RELAY(Section.HELP),
+        // Unreleased (Mike, 13 Dec 2026: the PC wake relay was hard to find here): no longer in the Menu. It is on the PC
+        // screens page (Settings, PC screens) and in each PC screen's Set up ([com.hayeco.flipspaces.pcscreen.WakeRelayService]).
         // 1.3.3: settings to a file and back, to move between the GitHub and Google Play builds.
         BACKUP_SETTINGS(Section.HELP),
         RESTORE_SETTINGS(Section.HELP),
@@ -131,6 +138,7 @@ object TrackpadMenu {
         val controllerMode: GameControllerMode = GameControllerMode.OFF,
         val textSizeShown: Boolean = false,
         val shapeShown: Boolean = false,
+        val ai3dShown: Boolean = false,
         val sideBySideShown: Boolean = false,
         val sideBySideOn: Boolean = false,
         val swipeScrollShown: Boolean = false,
@@ -138,6 +146,8 @@ object TrackpadMenu {
         val glassesKnown: Boolean = false,
         val airOffered: Boolean = false,
         val airOn: Boolean = false,
+        /** XBX glasses whose 2D / 3D mode is known. */
+        val xbxShown: Boolean = false,
         val directionApplies: Boolean = false,
         val developerShown: Boolean = false,
         /** 1.6.75: the glasses are plugged in (their display is there), whether or not the Space is up on them. */
@@ -165,6 +175,7 @@ object TrackpadMenu {
         Item.WALLPAPER -> true
         Item.TEXT_SIZE -> s.textSizeShown
         Item.SHAPE -> s.shapeShown
+        Item.AI_3D -> s.ai3dShown
         Item.SIDE_BY_SIDE -> s.sideBySideShown
         Item.SIDE_BY_SIDE_FORMAT, Item.SIDE_BY_SIDE_FLAT -> s.sideBySideShown && s.sideBySideOn
         Item.SWIPE_SCROLL -> s.swipeScrollShown
@@ -174,22 +185,21 @@ object TrackpadMenu {
         Item.SPACE_TRACKING, Item.SNAP_WINDOWS, Item.CURSOR_FOLLOWS_HEAD -> false
         Item.LOCK_SCREENS, Item.PRESETS, Item.HEAD_SCROLL -> true
         Item.ARRANGE, Item.ADJUST_ALL -> s.windowCount > 0
-        Item.CURSOR_SPEED, Item.SCROLL_SPEED, Item.STRIP_SPEED, Item.ONE_FINGER_SCROLL -> true
+        Item.SPATIAL_KEYBOARD, Item.CURSOR_SPEED, Item.SCROLL_SPEED, Item.STRIP_SPEED, Item.ONE_FINGER_SCROLL -> true
         Item.STRIP_SIDE -> !s.cover
         Item.COVER_BUTTONS_SIDE, Item.COVER_STRIP_SIDE -> s.cover
         Item.SIDEWAYS_DIRECTION -> !s.cover && s.directionApplies
         Item.KEEPS_SCREEN_ON -> true
         Item.GAME_CONTROLLER -> !s.cover && (s.spaceActive || s.controllerMode != GameControllerMode.OFF)
         Item.TOUCH_SPOTS, Item.CLEAR_TOUCH_SPOTS -> !s.cover && s.controllerMode == GameControllerMode.TOUCH
-        Item.NEW_INSTANCE, Item.NEW_WINDOWS_CURVE -> true
+        Item.NEW_INSTANCE, Item.NEW_WINDOWS_CURVE, Item.IMMERSIVE_FLAT -> true
         Item.GLASSES_CHECK -> s.glassesKnown
         // Always: it matters most when the glasses are not plugged in yet.
         Item.OPEN_ON_PLUG_IN -> true
         Item.AIR_DISPLAY -> s.airOffered
-        Item.AIR_DISPLAY_MODE -> s.airOffered && s.airOn
+        Item.AIR_DISPLAY_MODE -> s.xbxShown || (s.airOffered && s.airOn)
         // The tour is for the main screen; the cover is too small for it and keeps the gesture cards.
         Item.TOUR -> !s.cover
-        Item.WAKE_RELAY -> !s.cover
         Item.BUTTON_GUIDE -> !s.cover
         Item.HOW_TO, Item.RESET, Item.DEVELOPER, Item.BACKUP_SETTINGS, Item.RESTORE_SETTINGS -> true
         Item.RATE -> s.playBuild
@@ -203,6 +213,9 @@ object TrackpadMenu {
     /** The sections with something to show in [s], each with its items, top down. */
     fun sections(s: State): List<Pair<Section, List<Item>>> =
         items(s).groupBy { it.section }.toList().sortedBy { it.first.ordinal }
+
+    /** Unreleased (panel redesign): the quick tiles drawn as large buttons over the others. */
+    val MAIN = setOf(Item.OPEN_SPACE, Item.CONTROL_CENTER, Item.POCKET_MODE)
 
     /** How many quick tiles go across. */
     const val TILES_ACROSS = 4

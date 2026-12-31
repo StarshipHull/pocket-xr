@@ -9,6 +9,9 @@
     <string name="wallpaper_aurora">极光</string>
     <string name="wallpaper_studio">工作室</string>
     <string name="wallpaper_ringed_planet">环状行星</string>
+    <string name="wallpaper_cloud_sea">云端之上</string>
+    <string name="wallpaper_moonlit_sea">月光海面</string>
+    <string name="wallpaper_silk">流光丝绸</string>
     <string name="wallpaper_picture">你的图片</string>
     <string name="wallpaper_brightness">亮度：%1$d %%</string>
     <string name="wallpaper_picture_width">图片宽度：%1$d°</string>
@@ -25,4 +28,6 @@
     <string name="wallpaper_darken_help">在支持的眼镜上，镜片会变暗，让场景遮住房间。关闭时，可以透过场景看到房间。</string>
     <string name="wallpaper_motion">动态</string>
     <string name="wallpaper_motion_help">极光、星星、云和尘埃会缓慢移动。关闭时，场景保持静止。</string>
+    <string name="wallpaper_motion_held">此场景对您的手机来说负担过重，因此保持静止，让窗口保持流畅。关闭再打开动态效果即可重试。</string>
+    <string name="space_wallpaper_making">正在完成壁纸：%1$d%%</string>
 </resources>

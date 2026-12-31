@@ -73,6 +73,7 @@ class HeadTrackingActivity : ComponentActivity() {
                 val route by HeadTracker.route.collectAsStateWithLifecycle()
                 val answer by HeadTracker.answer.collectAsStateWithLifecycle()
                 val levelResult by HeadTracker.level.collectAsStateWithLifecycle()
+                val recalibrateResult by HeadTracker.recalibrate.collectAsStateWithLifecycle()
                 val motionLine by com.hayeco.flipspaces.spatial.HidMotionRecorder.line.collectAsStateWithLifecycle()
                 // 1.2.8 (Discussion #24): read again as the status or a setting changes (a plug-in changes the status).
                 val other = (status to settingsVersion).let { _ ->
@@ -156,6 +157,11 @@ class HeadTrackingActivity : ComponentActivity() {
                         HeadTracker.clearLevelCalibration(this)
                         settingsVersion++
                     },
+                    recalibrateResult = recalibrateResult.also { settingsVersion },
+                    onRecalibrate = {
+                        HeadTracker.recalibrateGlasses(this)
+                        settingsVersion++
+                    },
                     rowPose2d = store.rowPose.also { settingsVersion },
                     rowPoseSbs = store.rowPoseSbs.also { settingsVersion },
                     onRowPose = { sbs, on ->
@@ -187,10 +193,15 @@ class HeadTrackingActivity : ComponentActivity() {
                         android.widget.Toast.makeText(this, if (ok) resources.getQuantityString(R.plurals.head_copied_lines, text.lines().size, text.lines().size) else getString(R.string.head_copy_refused), android.widget.Toast.LENGTH_SHORT).show()
                     },
                     onShare = {
-                        HeadDiagnosticsFile.share(this, HeadDiagnosticsFile.text(this, facts.soc, facts.dynamicSensors, SpaceSession.timingLine))
+                        HeadDiagnosticsFile.share(this, HeadDiagnosticsFile.text(this, facts.soc, facts.dynamicSensors, SpaceSession.timingLine))?.let { copy ->
+                            android.widget.Toast.makeText(this, getString(R.string.pad_layouts_in_downloads, copy), android.widget.Toast.LENGTH_LONG).show()
+                        }
                     },
                     onSendLogs = { SendLogs.send(this, this) },
+                    onSaveLogs = { SendLogs.save(this, this) },
                     onRetry = {
+                        // Unreleased: waiting for USB access, the button asks for it.
+                        if (HeadTracker.status.value is com.hayeco.flipspaces.core.spatial.HeadTrackingStatus.UsbPermission) HeadTracker.askUsbAgain("the head tracking screen")
                         HeadTracker.release()
                         HeadTracker.acquire(this)
                         // 0.5.6: with the Space also holding the tracker it keeps running; try now, backoff reset.

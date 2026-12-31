@@ -9,6 +9,9 @@
     <string name="wallpaper_aurora">Aurora</string>
     <string name="wallpaper_studio">Studio</string>
     <string name="wallpaper_ringed_planet">Pianeta con anelli</string>
+    <string name="wallpaper_cloud_sea">Sopra le nuvole</string>
+    <string name="wallpaper_moonlit_sea">Mare al chiaro di luna</string>
+    <string name="wallpaper_silk">Seta</string>
     <string name="wallpaper_picture">La tua immagine</string>
     <string name="wallpaper_brightness">Luminosità: %1$d %%</string>
     <string name="wallpaper_picture_width">Larghezza immagine: %1$d°</string>
@@ -25,4 +28,6 @@
     <string name="wallpaper_darken_help">Sugli occhiali che lo consentono, le lenti si scuriscono e la scena copre la stanza. Disattivato, vedi la stanza attraverso.</string>
     <string name="wallpaper_motion">Movimento</string>
     <string name="wallpaper_motion_help">Aurora, stelle, nuvole e polvere si muovono piano. Disattivato, la scena resta ferma.</string>
+    <string name="wallpaper_motion_held">Questa scena è troppo pesante per il tuo telefono. Resta ferma per mantenere fluide le finestre. Disattiva e riattiva il movimento per riprovare.</string>
+    <string name="space_wallpaper_making">Completamento dello sfondo: %1$d %%</string>
 </resources>

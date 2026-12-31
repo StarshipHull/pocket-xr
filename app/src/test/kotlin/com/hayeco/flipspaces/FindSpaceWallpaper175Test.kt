@@ -39,7 +39,7 @@ class FindSpaceWallpaper175Test {
                 m.name == "hashCode" -> System.identityHashCode(proxy)
                 m.name == "toString" -> "test host"
                 m.name in answers -> answers[m.name]
-                m.name == "focusedTextSize" || m.name == "focusedSideBySide" || m.name == "focusedSwipeScroll" || m.name == "focusedShape" -> null
+                m.name == "focusedTextSize" || m.name == "focusedAi3d" || m.name == "focusedSideBySide" || m.name == "focusedSwipeScroll" || m.name == "focusedShape" -> null
                 t == java.lang.Boolean.TYPE -> false
                 t == Integer.TYPE -> 0
                 t == java.lang.Float.TYPE -> 0f
@@ -66,6 +66,16 @@ class FindSpaceWallpaper175Test {
         assertEquals(SpacePrompt.OPEN, s.spacePromptShown)
         s.pressOpenSpace()
         assertTrue("openSpace" in calls)
+    }
+
+    @Test
+    fun overTheLockScreenTheButtonUnlocksThePhone() {
+        val s = screen(mapOf("spaceActive" to true, "spacePrompt" to SpacePrompt.PHONE_LOCKED))
+        assertEquals(SpacePrompt.PHONE_LOCKED, s.spacePromptShown)
+        assertEquals(app.getString(R.string.pad_unlock_phone), s.findViewWithTag<android.widget.TextView>(PadScreen.SPACE_PROMPT_OPEN).text.toString())
+        s.pressOpenSpace()
+        assertTrue("unlockPhone" in calls)
+        assertTrue("openSpace" !in calls)
     }
 
     @Test

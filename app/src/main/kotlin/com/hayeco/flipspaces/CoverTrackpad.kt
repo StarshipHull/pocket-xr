@@ -115,6 +115,16 @@ object CoverTrackpad {
         }
     }
 
+    /**
+     * Unreleased (Presentation mode): the trackpad [a] opened over the Space on the phone. A trackpad of its own task
+     * still open behind it (the one the glasses were plugged in under) is closed, so there is one trackpad.
+     */
+    fun presentedOpened(a: TrackpadActivity) {
+        val old = trackpad?.get()?.takeIf { it !== a && it !is PresentedTrackpadActivity && !it.isFinishing && !it.isDestroyed } ?: return
+        Log.i(TAG, "the trackpad over the presented Space replaces the one in its own task")
+        old.finishForMove()
+    }
+
     /** The user left the trackpad (Back, Return to Home Screen): unfolding does not bring it back. */
     fun leftByUser() = handover.trackpadLeftByUser()
 
@@ -165,6 +175,11 @@ object CoverTrackpad {
         val app = appContext ?: return
         // 1.1.10: nothing is opened after Exit Pocket XR.
         if (AppExit.exited) return
+        // Unreleased (Presentation mode): the Space is on the phone's screen; its trackpad opens over it, in its task.
+        SpaceActivity.alive()?.takeIf { it.presented && it.display?.displayId == displayId }?.let {
+            it.openTrackpad()
+            return
+        }
         val intent = Intent(app, TrackpadActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             .putExtra(TrackpadActivity.EXTRA_AUTO, true)
@@ -211,6 +226,9 @@ object CoverTrackpad {
         val glasses = GlassesAutoOpen.glassesDisplayId()
         return if (glasses != null && glasses >= 0) phone + glasses else phone
     }
+
+    /** Unreleased: the phone's own screens, the cover included, on or off; the main screen alone when they cannot be read. */
+    fun phoneScreenIds(): List<Int> = phoneScreens().map { it.displayId }.ifEmpty { listOf(Display.DEFAULT_DISPLAY) }
 
     private fun phoneScreens(): List<PhoneScreen> {
         val dm = appContext?.getSystemService(DisplayManager::class.java) ?: return emptyList()

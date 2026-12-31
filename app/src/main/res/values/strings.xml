@@ -5,6 +5,8 @@
     <string name="manifest_addon_link_permission">Pocket XR add-on link</string>
     <string name="manifest_hands_and_trackpad">Hands and trackpad</string>
     <string name="manifest_trackpad">Trackpad</string>
+    <!-- Unreleased: Android refused to open the trackpad from the app icon (Galaxy S23 Ultra, Android 17). -->
+    <string name="trackpad_open_failed">Android would not open the trackpad just now. Tap Open trackpad to try again.</string>
     <string name="manifest_spatial_windows">Spatial windows</string>
     <string name="manifest_head_tracking">Glasses head tracking</string>
     <string name="manifest_pc_vr">PC VR</string>
@@ -89,6 +91,7 @@
     <string name="space_task_bluetooth_access">Bluetooth access</string>
     <string name="space_fit_video_on">Fit video: 16:9, phone layout</string>
     <string name="space_fit_video_off">Fit video off</string>
+    <string name="space_fit_video_back_hint">Fit video keeps the player full. Press Fit video again to leave it.</string>
     <string name="space_lock_screens_on">Lock screens is on</string>
     <!-- %1$s: a window shape, such as 16:9 -->
     <string name="space_shape">Shape %1$s</string>
@@ -204,8 +207,7 @@
     <string name="pad_glasses">Glasses</string>
     <string name="pad_developer">Developer</string>
     <!-- A switch row with its state: %1$s is the setting's name -->
-    <string name="pad_label_on">%1$s: ON</string>
-    <string name="pad_label_off">%1$s: OFF</string>
+    <string name="pad_space_open">Space open</string>
     <!-- A setting's name, then its current value -->
     <string name="pad_label_value">%1$s: %2$s</string>
     <!-- %1$s is an app's name -->
@@ -326,6 +328,8 @@
     <string name="pad_new_windows_curve_percent">New windows curve: %1$d %%</string>
     <string name="pad_new_windows_size">New windows size: %1$d %%</string>
     <string name="pad_new_windows_distance">New windows distance: %1$s m</string>
+    <string name="pad_immersive_flat">Flat screen in Immersive</string>
+    <string name="pad_immersive_flat_subtitle">Immersive opens flat instead of curved</string>
     <string name="pad_smaller">Smaller</string>
     <string name="pad_bigger">Bigger</string>
     <!-- The ends of the curve slider -->
@@ -613,6 +617,9 @@
     <string name="head_level_implausible">Not saved: the glasses read roll %1$.1f, pitch %2$.1f degrees: %3$s; is the line really on a level edge at eye height?</string>
     <string name="head_level_no_context">Not saved: no app context.</string>
     <string name="head_level_saved">Saved: the IMU reads roll %1$.2f, pitch %2$.2f degrees while the display is level; applied from now on.</string>
+    <string name="head_recalibrate_glasses">Recalibrate glasses</string>
+    <string name="head_recalibrate_howto">Clears the saved drift and level calibration for these glasses and restarts head tracking. Lay the glasses flat and still on a table for 5–10 seconds until Calibrated appears.</string>
+    <string name="head_recalibrate_started">Calibration cleared and head tracking restarted. Lay the glasses flat and still on a table for 5–10 seconds.</string>
 
     <!-- Hands screen -->
     <string name="hands_title">Hands</string>
@@ -623,6 +630,14 @@
     <string name="hands_got_it">Got it</string>
     <string name="hands_allow_mic">Allow microphone</string>
     <string name="hands_with_glasses">Hands with the glasses</string>
+    <string name="hands_which_camera">Camera for hands</string>
+    <string name="hands_which_camera_note">Your glasses have a camera on each side as well as the normal one. A side camera may see your hands better in some places. New, and tried on one pair of glasses so far. Touch with your finger stays off with a side camera. Its pictures are used on this phone to find your hands and are never saved or sent.</string>
+    <string name="hands_camera_normal">Normal camera</string>
+    <string name="hands_camera_left">Left side camera</string>
+    <string name="hands_camera_right">Right side camera</string>
+    <string name="hands_camera_replug">Unplug your glasses and plug them in again to use the side camera.</string>
+    <string name="hands_side_waiting">Waiting for head tracking. The side camera starts with it, so open the Space.</string>
+    <string name="hands_side_refused">The side camera did not start, so hands use the normal one. Unplug your glasses and plug them in again to try once more.</string>
     <string name="hands_finger_touch">Touch with your finger</string>
     <string name="hands_finger_touch_note">Point with your index finger and a dot shows where it aims. Push your hand forward a little to touch, move it to scroll or drag, and pull back to let go. Pinching still works with the other fingers open. New and not yet tried with glasses. The phone sees your hand with one camera and no depth, so the touch is a push, not contact with the window as on Android XR.</string>
     <string name="hands_start_with_glasses">Start hands with the glasses</string>
@@ -652,6 +667,8 @@
     <string name="hands_camera_explain">Reads the standard UVC camera in the glasses over USB (no XREAL software) and finds your hand with Google\'s MediaPipe Hand Landmarker, all on the phone.</string>
     <!-- %1$s: the USB camera's name and id, or "not found" -->
     <string name="hands_usb_camera">USB camera: %1$s</string>
+    <!-- %1$s: "Left side camera" or "Right side camera" -->
+    <string name="hands_camera_in_use">Camera: %1$s</string>
     <string name="hands_not_found">not found</string>
     <string name="hands_allow_camera">Allow camera</string>
     <string name="hands_allow_usb">Allow USB access</string>
@@ -698,7 +715,7 @@
     <string name="hands_download_failed">Download failed: %1$s</string>
 
     <!-- Hand tracking status and notification -->
-    <string name="hands_no_camera">These glasses have no camera for hand tracking (the XREAL Aura has one, and so does an XREAL One or One Pro with the XREAL Eye). The trackpad and Spatial Mouse work as usual.</string>
+    <string name="hands_no_camera">These glasses have no camera for hand tracking (the XREAL Aura has one, and so do an XREAL One or One Pro with the XREAL Eye and the VITURE Luma Pro, Luma Ultra and Beast, but not the Phantom Beast). The trackpad and Spatial Mouse work as usual.</string>
     <string name="hands_eye_turning_on">Turning on the XREAL Eye camera. The glasses leave USB for a few seconds and come back with it.</string>
     <string name="hands_eye_not_turned_on">The XREAL Eye camera could not be turned on (%1$s)</string>
     <string name="hands_eye_settling">The XREAL Eye camera is on. Letting it settle for a few seconds before hand tracking starts.</string>
@@ -776,7 +793,6 @@
 
     <!-- MainActivity -->
     <!-- %1$s: the file name -->
-    <string name="home_glasses_report_saved">Glasses report saved: %1$s</string>
     <string name="home_glasses_report_not_saved">Glasses report made (not saved)</string>
     <!-- Shown on the glasses under the name Pocket XR when nothing else would open there -->
     <string name="home_keep_phone_app_open">Keep the phone app open to use the glasses.</string>
@@ -881,6 +897,16 @@
     <string name="home_screen_size_help" formatted="false">Set these to the glasses\' own Display size (their menu). For the full view set Display size to 100 % on the glasses and here; 130 % is wider than their panels and cuts the edges. The 3D size is read from the glasses\' own log whenever Glasses warp has it on.</string>
     <string name="home_readability">Readability</string>
     <string name="home_readability_help">Larger text in every window (a third bigger), for 1080p glasses. The windows keep their size; turning it off puts every window back as it was.</string>
+    <string name="home_ai_3d">AI 3D (experimental)</string>
+    <string name="home_ai_3d_help">Gives flat pictures and videos depth in the window you are using. Turn on 3D below and the glasses\' own 3D mode first. It works the phone hard, so it can get warm and drain faster. Not used for windows already in side by side 3D or for PC screens. To turn it on for one window only, use the AI button above that window or the Menu.</string>
+    <string name="pad_ai_3d_in">AI 3D in %1$s (experimental)</string>
+    <string name="pad_ai_3d_subtitle">Gives flat pictures and videos depth. The phone works hard and can get warm.</string>
+    <string name="space_ai_3d_on">AI 3D on (experimental)</string>
+    <string name="space_ai_3d_off">AI 3D off</string>
+    <string name="space_ai_3d_needs_3d">AI 3D: the glasses need to be in 3D to see depth</string>
+    <string name="home_ai_3d_strength">AI 3D depth: %1$d of %2$d</string>
+    <string name="home_ai_3d_graphics">Run it on the graphics chip</string>
+    <string name="home_ai_3d_processor">Run it on the processor</string>
     <string name="home_stereo">3D: windows at real depth</string>
     <!-- %1$.0f: eye distance in millimetres -->
     <string name="home_stereo_help">On: each eye gets its own picture, so windows sit at their distance. Off: the same picture in both eyes, the steadiest. The 3D / 2D button in the launcher switches it too. Eye distance for 3D: %1$.0f mm</string>
@@ -945,6 +971,7 @@
     <string name="home_logs_not_attached">Could not attach the logs: %1$s</string>
     <!-- %1$s: the zip's file name -->
     <string name="home_logs_no_email_app">No email app found. The logs are saved as %1$s.</string>
+    <string name="home_logs_which_email_app">Email the logs with</string>
 
     <!-- SettingsBackup: reasons shown when saving or restoring the settings file fails -->
     <string name="home_backup_cannot_open">the file could not be opened</string>
@@ -986,6 +1013,8 @@
     <string name="sys_pcvr_no_steam_line">Install Steam and SteamVR on your PC, then try again.</string>
     <string name="sys_pcvr_no_alvr_title">ALVR isn\'t set up on %1$s</string>
     <string name="sys_pcvr_no_alvr_line">Install the ALVR streamer on your PC and open it once.</string>
+    <string name="sys_pcvr_blocked_title">Windows is blocking PC VR on %1$s</string>
+    <string name="sys_pcvr_blocked_line">Smart App Control won\'t load ALVR\'s files because they aren\'t signed.</string>
     <string name="sys_pcvr_starting_steamvr_on">Starting SteamVR on %1$s</string>
     <string name="sys_pcvr_connecting_steamvr">Connecting to SteamVR</string>
     <string name="sys_pcvr_no_helper_line">Start SteamVR on your PC, or run the Pocket XR PC helper.</string>
@@ -1075,7 +1104,8 @@
     <string name="core_settings_home">Open Settings</string>
     <string name="core_settings_home_hint">Go to Connected devices, Samsung DeX, turn it on, then come back.</string>
     <string name="core_mirror_message_other">The glasses are in mirror mode, so apps can\'t open on them. Your phone has to extend its screen to the glasses instead of copying it: the steps are below.</string>
-    <string name="core_mirror_only_no_dex">This phone only mirrors its screen to the glasses. Android won\'t let any app open on them, not even through Shizuku. Pocket XR needs Samsung DeX or a phone that can extend its screen to the glasses.</string>
+    <string name="mirror_only_title">Pocket XR can\'t open on these glasses</string>
+    <string name="core_mirror_only_no_dex">This phone only mirrors its screen to the glasses. Android won\'t let any app open on them, not even with the Pocket XR helper. Pocket XR needs Samsung DeX or a phone that can extend its screen to the glasses.</string>
     <string name="core_settings_developer">Open Developer options</string>
     <string name="core_settings_developer_hint">In Developer options, turn on \"Force desktop mode\", \"Enable freeform windows\" and \"Force activities to be resizable\", and \"Enable desktop experience features\" if you see it. Then restart the phone and plug in the glasses. Your phone may name them a little differently.</string>
     <string name="core_settings_home_other_hint">Look for the external display or desktop mode settings and switch the glasses from mirror to extend. If there are none, turn on Developer options and use the switches named there.</string>
@@ -1365,6 +1395,11 @@
     <!-- %1$s is a list of network names; %2$s is Android or One UI -->
     <string name="spatial_head_no_network">No USB network to the glasses. Android lists: %1$s. %2$s may not have brought up the glasses\' NCM or ECM interface.</string>
     <string name="spatial_head_no_networks">no networks</string>
+    <string name="spatial_head_one_no_network">The glasses\' USB network is off. Head tracking comes over it, so the windows turn with your head for now.</string>
+    <string name="spatial_head_one_net_access">Allow USB access when Android asks, so Pocket XR can turn it on. If Android doesn\'t ask, unplug the glasses and plug them in again.</string>
+    <string name="spatial_head_one_net_already_on">The glasses say it is on, but the phone can\'t see it. Unplug them and plug them in again.</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR asked the glasses to turn it on, but it hasn\'t come up. Unplug them and plug them in again.</string>
+    <string name="spatial_head_one_net_failed">Pocket XR couldn\'t ask the glasses to turn it on. Unplug them and plug them in again.</string>
     <!-- %1$04X:%2$04X is a USB id in hex; %3$s is a list of USB interfaces -->
     <string name="spatial_head_hid_glasses">These glasses (USB %1$04X:%2$04X) send head tracking over USB HID, like XREAL\'s Air family, not over a USB network. Pocket XR reads it over HID only on the Air, Air 2, Air 2 Pro and Air 2 Ultra, so head tracking is not available on these glasses yet; the Space stays head locked. USB interfaces: %3$s.</string>
     <string name="spatial_head_none_listed">none listed</string>
@@ -1414,6 +1449,7 @@
     <string name="spatial_depth_glasses_button_bridge">Switch 3D on the glasses themselves, or install the Pocket XR Glasses Bridge to switch it here</string>
     <!-- Notice on the glasses -->
     <string name="spatial_steady_turn_on_6dof">Steady mode in 6DoF: turn on 6DoF in your glasses\' menu (Spatial Display) so the screen stays put as you move</string>
+    <string name="spatial_glasses_hold_on">Your glasses\' anchor mode holds the windows still. Press their button again for windows all around you</string>
     <string name="spatial_steady_not_kept">Steady mode is off: these glasses restart when Ultrawide is turned on and come back without it</string>
     <string name="spatial_3d_not_shown">The glasses\' 3D picture does not come up on this phone, so Pocket XR stays in 2D. The 3D button in the launcher tries again</string>
     <string name="spatial_steady_not_shown">The glasses\' wide picture for Steady mode does not come up on this phone, so Steady mode is off. Its button tries again</string>
@@ -1428,8 +1464,6 @@
     <string name="spatial_lock_short_on">Locked</string>
     <string name="spatial_lock_notice">Screens are locked. Unlock them from the Lock button or the Menu.</string>
     <string name="spatial_lock_subtitle">Windows stay where they are. Clicks, scrolls and typing still work.</string>
-    <string name="spatial_lock_row_on">Lock screens: ON</string>
-    <string name="spatial_lock_row_off">Lock screens: OFF</string>
     <string name="spatial_lock_description_on">Lock screens, on. Windows can\'t be moved or resized. Tap to unlock.</string>
     <string name="spatial_lock_description_off">Lock screens, off. Tap to lock every window in place.</string>
     <!-- Why a level calibration reading was refused -->
@@ -1522,6 +1556,7 @@
     <!-- Name of a window button that gives an app a landscape screen -->
     <string name="spatial_wide_view">Wide view</string>
     <string name="spatial_wide_view_tip">Wide view gives this app a landscape screen. Some apps don\'t lay out well; tap again to turn it off.</string>
+    <string name="spatial_stale_density_hint">If text looks the wrong size, press the round arrow above this window to start the app again.</string>
     <string name="spatial_wide_view_cannot_disable">This app only runs in landscape, so Wide view stays on.</string>
     <string name="spatial_fix_open_shizuku">Open Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Allow Pocket XR in Shizuku</string>
@@ -1532,7 +1567,7 @@
     <string name="spatial_flat_no_permission_reason">Shizuku is running but has not allowed Pocket XR yet. Allow it in the Shizuku prompt on the phone.</string>
     <string name="spatial_flat_not_installed">Flat mode: Shizuku is not installed</string>
     <string name="spatial_flat_not_installed_reason">App panels need Shizuku from Google Play, started with Wireless debugging.</string>
-    <string name="spatial_sbs_on_notice">Side by side 3D: each eye sees its half</string>
+    <string name="spatial_sbs_on_notice">Side by side 3D: only for videos split into two halves</string>
     <string name="spatial_sbs_mono_notice">Side by side 3D: switch the glasses to 3D to see depth</string>
     <string name="spatial_sbs_switching_notice">Side by side 3D: switching the glasses to 3D</string>
     <string name="spatial_sbs_off_notice">Side by side 3D off</string>
@@ -1745,4 +1780,5 @@
     <string name="home_old_addon_message">Pocket XR from Google Play now has the pointer and phone notifications built in, so the separate Pocket XR Add-on app isn\'t needed any more. It\'s also why Accessibility shows a second, greyed out Pocket XR pointer.\n\nRemove opens its App info. Tap Uninstall there.</string>
     <string name="home_old_addon_remove">Remove</string>
     <string name="home_old_addon_not_now">Not now</string>
+    <string name="head_taps_bridge_switch_off">Taps come through the Pocket XR Glasses Bridge. To use them, turn off Experimental VITURE head tracking on the head tracking screen. Until then, shake your head left and right to recenter</string>
 </resources>

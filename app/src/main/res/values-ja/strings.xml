@@ -64,6 +64,7 @@
     <string name="space_task_bluetooth_access">Bluetooth へのアクセス</string>
     <string name="space_fit_video_on">動画に合わせる: 16:9、スマホのレイアウト</string>
     <string name="space_fit_video_off">動画に合わせる: オフ</string>
+    <string name="space_fit_video_back_hint">「動画に合わせる」ではプレーヤーが全面表示のままです。もう一度「動画に合わせる」を押すと解除されます。</string>
     <string name="space_lock_screens_on">画面のロックがオンです</string>
     <string name="space_shape">形 %1$s</string>
     <string name="space_pick_app_for">%1$s 用のアプリを選択</string>
@@ -143,8 +144,7 @@
     <string name="pad_games">ゲーム</string>
     <string name="pad_glasses">グラス</string>
     <string name="pad_developer">開発者向け</string>
-    <string name="pad_label_on">%1$s: オン</string>
-    <string name="pad_label_off">%1$s: オフ</string>
+    <string name="pad_space_open">スペース表示中</string>
     <string name="pad_label_value">%1$s: %2$s</string>
     <string name="pad_shape_of">%1$s の形</string>
     <string name="pad_side_by_side_in">%1$s で 3D サイドバイサイド</string>
@@ -245,6 +245,8 @@
     <string name="pad_new_windows_curve_percent">新しいウィンドウのカーブ: %1$d %%</string>
     <string name="pad_new_windows_size">新しいウィンドウのサイズ: %1$d %%</string>
     <string name="pad_new_windows_distance">新しいウィンドウの距離: %1$s m</string>
+    <string name="pad_immersive_flat">イマーシブをフラットに</string>
+    <string name="pad_immersive_flat_subtitle">イマーシブをカーブさせず平らに開きます</string>
     <string name="pad_smaller">小さく</string>
     <string name="pad_bigger">大きく</string>
     <string name="pad_curve_flat">フラット</string>
@@ -551,7 +553,7 @@
     </plurals>
     <string name="hands_could_not_save">モデルを保存できませんでした</string>
     <string name="hands_download_failed">ダウンロードに失敗しました: %1$s</string>
-    <string name="hands_no_camera">このグラスにはハンドトラッキング用のカメラがありません（XREAL Aura にはあります）。トラックパッドと空間マウスは通常どおり使えます。</string>
+    <string name="hands_no_camera">このグラスにはハンドトラッキング用のカメラがありません（XREAL Aura、XREAL Eye を付けた XREAL One、VITURE Luma Pro・Luma Ultra・Beast にはありますが、Phantom Beast にはありません）。トラックパッドと空間マウスは通常どおり使えます。</string>
     <string name="hands_needs_camera_permission">カメラの権限（USB カメラを許可する前に Android が必要とします）</string>
     <string name="hands_needs_usb_access">%1$s への USB アクセス</string>
     <string name="hands_needs_model">MediaPipe のハンドモデルをダウンロード（約 7.5 MB、初回のみ）</string>
@@ -594,7 +596,6 @@
     <string name="home_spatial_reset_done">空間ウィンドウの設定を Pocket XR の初期設定に戻しました。</string>
     <string name="home_display_number">ディスプレイ %1$d</string>
     <string name="home_display_went_away">グラスのディスプレイが切断されました。</string>
-    <string name="home_glasses_report_saved">グラスのレポートを保存しました: %1$s</string>
     <string name="home_glasses_report_not_saved">グラスのレポートを作成しました（未保存）</string>
     <string name="home_keep_phone_app_open">グラスを使うには、スマホのアプリを開いたままにしてください。</string>
     <string name="home_basic_surface_failed">%1$s 基本表示も失敗しました: %2$s</string>
@@ -683,6 +684,16 @@
     <string name="home_screen_size_help" formatted="false">グラス本体の「表示サイズ」（グラスのメニュー）に合わせてください。全体を表示するには、グラスとここの両方で表示サイズを 100 % にします。130 % はグラスのパネルより広く、端が切れます。3D のサイズは、グラスのワープがオンのときにグラスのログから読み取ります。</string>
     <string name="home_readability">読みやすさ</string>
     <string name="home_readability_help">すべてのウィンドウの文字を大きくします（3分の1大きく）。1080pのグラス向け。ウィンドウのサイズは変わらず、オフにすると各ウィンドウは元に戻ります。</string>
+    <string name="home_ai_3d">AI 3D（試験中）</string>
+    <string name="home_ai_3d_help">使用中のウィンドウの平面の画像や動画に奥行きを付けます。先に下の3Dとグラス本体の3Dモードをオンにしてください。スマートフォンに大きな負荷がかかるため、熱くなったり電池の減りが早くなったりすることがあります。すでにサイドバイサイド3DのウィンドウとPC画面には使われません。1つのウィンドウだけでオンにするには、ウィンドウの上の AI ボタンかメニューを使ってください。</string>
+    <string name="pad_ai_3d_in">%1$s で AI 3D（試験中）</string>
+    <string name="pad_ai_3d_subtitle">平面の画像や動画に奥行きを付けます。スマートフォンに負荷がかかり、熱くなることがあります。</string>
+    <string name="space_ai_3d_on">AI 3D オン（試験中）</string>
+    <string name="space_ai_3d_off">AI 3D オフ</string>
+    <string name="space_ai_3d_needs_3d">AI 3D：奥行きを見るにはグラスを3Dにしてください</string>
+    <string name="home_ai_3d_strength">AI 3Dの奥行き: %1$d / %2$d</string>
+    <string name="home_ai_3d_graphics">グラフィックチップで実行</string>
+    <string name="home_ai_3d_processor">プロセッサで実行</string>
     <string name="home_stereo">3D: ウィンドウを実際の奥行きで表示</string>
     <string name="home_stereo_help">オン: 左右の目に別々の映像を表示し、ウィンドウが本来の距離に見えます。オフ: 両目に同じ映像を表示し、最も安定します。ランチャーの 3D / 2D ボタンでも切り替えられます。3D の目の間隔: %1$.0f mm</string>
     <string name="home_window_glow_percent">ウィンドウの光: %1$d %%</string>
@@ -729,6 +740,7 @@
     <string name="home_logs_not_zipped">ログをまとめられませんでした: %1$s</string>
     <string name="home_logs_not_attached">ログを添付できませんでした: %1$s</string>
     <string name="home_logs_no_email_app">メールアプリが見つかりません。ログは %1$s として保存されています。</string>
+    <string name="home_logs_which_email_app">ログの送信に使うメールアプリ</string>
     <string name="home_backup_cannot_open">ファイルを開けませんでした</string>
     <string name="home_backup_not_settings_file">これは Pocket XR の設定ファイルではありません。</string>
     <string name="home_backup_newer_file">このファイルは新しいバージョンの Pocket XR で作成されています。先に Pocket XR を更新してください。</string>
@@ -760,6 +772,8 @@
     <string name="sys_pcvr_no_steam_line">PC に Steam と SteamVR をインストールしてから、もう一度お試しください。</string>
     <string name="sys_pcvr_no_alvr_title">%1$s で ALVR が設定されていません</string>
     <string name="sys_pcvr_no_alvr_line">PC に ALVR ストリーマーをインストールして、一度開いてください。</string>
+    <string name="sys_pcvr_blocked_title">%1$s の Windows が PC VR をブロックしています</string>
+    <string name="sys_pcvr_blocked_line">ALVR のファイルに署名がないため、Smart App Control が読み込みを許可しません。</string>
     <string name="sys_pcvr_starting_steamvr_on">%1$s で SteamVR を起動しています</string>
     <string name="sys_pcvr_connecting_steamvr">SteamVR に接続しています</string>
     <string name="sys_pcvr_no_helper_line">PC で SteamVR を起動するか、Pocket XR PC ヘルパーを実行してください。</string>
@@ -835,7 +849,8 @@
     <string name="core_settings_home">設定を開く</string>
     <string name="core_settings_home_hint">「接続済みデバイス」、「Samsung DeX」に進んでオンにしてから、戻ってきてください。</string>
     <string name="core_mirror_message_other">グラスがミラーモードのため、アプリをグラスで開けません。スマホの画面をコピーするのではなく、グラスに拡張する必要があります。手順は下にあります。</string>
-    <string name="core_mirror_only_no_dex">このスマホは画面をグラスにミラーリングすることしかできません。Shizuku を使っても、Android はグラス上でアプリを開くことを許可しません。Pocket XR には Samsung DeX か、画面をグラスに拡張できるスマホが必要です。</string>
+    <string name="mirror_only_title">Pocket XR はこのグラスでは開けません</string>
+    <string name="core_mirror_only_no_dex">このスマホは画面をグラスにミラーリングすることしかできません。Pocket XR ヘルパーを使っても、Android はグラス上でアプリを開くことを許可しません。Pocket XR には Samsung DeX か、画面をグラスに拡張できるスマホが必要です。</string>
     <string name="core_settings_developer">開発者向けオプションを開く</string>
     <string name="core_settings_developer_hint">開発者向けオプションで \"Force desktop mode\", \"Enable freeform windows\", \"Force activities to be resizable\" をオンにし、\"Enable desktop experience features\" があればそれもオンにします。スマホを再起動してからグラスをつないでください。スマホによって名前が少し違うことがあります。</string>
     <string name="core_settings_home_other_hint">外部ディスプレイまたはデスクトップモードの設定を探し、グラスをミラーから拡張に切り替えてください。見つからない場合は、開発者向けオプションをオンにして、そこにあるスイッチを使ってください。</string>
@@ -1070,6 +1085,11 @@
     <string name="spatial_head_searching">グラスの USB ネットワークを探しています。</string>
     <string name="spatial_head_no_network">グラスへの USB ネットワークがありません。Android の一覧: %1$s。%2$s がグラスの NCM または ECM インターフェースを起動していない可能性があります。</string>
     <string name="spatial_head_no_networks">ネットワークなし</string>
+    <string name="spatial_head_one_no_network">グラスの USB ネットワークがオフです。ヘッドトラッキングはこのネットワークを使うため、今はウィンドウが頭と一緒に動きます。</string>
+    <string name="spatial_head_one_net_access">Android に確認されたら USB アクセスを許可してください。Pocket XR がネットワークをオンにします。確認が出ない場合は、グラスを抜いてもう一度接続してください。</string>
+    <string name="spatial_head_one_net_already_on">グラスはオンだと応答していますが、スマートフォンから見えません。グラスを抜いてもう一度接続してください。</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR がグラスにオンにするよう求めましたが、ネットワークが現れません。グラスを抜いてもう一度接続してください。</string>
+    <string name="spatial_head_one_net_failed">Pocket XR はグラスにオンにするよう求めることができませんでした。グラスを抜いてもう一度接続してください。</string>
     <string name="spatial_head_hid_glasses">このグラス（USB %1$04X:%2$04X）は、XREAL の Air シリーズと同じく、USB ネットワークではなく USB HID でヘッドトラッキングを送ります。Pocket XR が HID で読み取れるのは Air、Air 2、Air 2 Pro、Air 2 Ultra のみのため、このグラスではまだヘッドトラッキングを使えません。スペースはヘッドロックのままです。USB インターフェース: %3$s。</string>
     <string name="spatial_head_none_listed">なし</string>
     <string name="spatial_head_viture_beast_off">VITURE Beast（USB %1$04X:%2$04X）では VITURE ヘッドトラッキングがオフになっているため、スペースは正面にあり、頭と一緒に回ります。スペースを見回すには、ヘッドトラッキングの画面で VITURE ヘッドトラッキングをオンにしてください。</string>
@@ -1100,6 +1120,7 @@
     <string name="spatial_depth_glasses_menu">先にグラスのメニューで 3D をオンにしてください</string>
     <string name="spatial_depth_glasses_button">2D と 3D の切り替えはグラス本体で行ってください</string>
     <string name="spatial_steady_turn_on_6dof">6DoF で Steady モード: 動いても画面がその場に留まるよう、グラスのメニュー（Spatial Display）で 6DoF をオンにしてください</string>
+    <string name="spatial_glasses_hold_on">グラスのアンカーモードがウィンドウを固定しています。周囲にウィンドウを置くには、もう一度グラスのボタンを押してください</string>
     <string name="spatial_steady_not_kept">Steady モードはオフです: このグラスは Ultrawide をオンにすると再起動し、Ultrawide なしで戻ります</string>
     <string name="spatial_steady_turn_off_6dof">Steady モードはオフです: グラスのメニューで 6DoF をオフに戻し、スタビライザーをオフにしてフォローモードを使ってください</string>
     <string name="spatial_lock_label">画面のロック</string>
@@ -1107,8 +1128,6 @@
     <string name="spatial_lock_short_on">ロック中</string>
     <string name="spatial_lock_notice">画面がロックされています。「ロック」ボタンかメニューから解除してください。</string>
     <string name="spatial_lock_subtitle">ウィンドウはその場に固定されます。クリック、スクロール、入力はそのまま使えます。</string>
-    <string name="spatial_lock_row_on">画面のロック: オン</string>
-    <string name="spatial_lock_row_off">画面のロック: オフ</string>
     <string name="spatial_lock_description_on">画面のロック、オン。ウィンドウの移動やサイズ変更はできません。タップで解除します。</string>
     <string name="spatial_lock_description_off">画面のロック、オフ。タップするとすべてのウィンドウをその場に固定します。</string>
     <string name="spatial_level_not_a_number">読み取り値が数値ではありません</string>
@@ -1170,6 +1189,7 @@
     <string name="spatial_card_close_window">ウィンドウを閉じる</string>
     <string name="spatial_wide_view">ワイド表示</string>
     <string name="spatial_wide_view_tip">ワイド表示では、このアプリに横向きの画面を割り当てます。うまくレイアウトされないアプリもあります。もう一度タップするとオフになります。</string>
+    <string name="spatial_stale_density_hint">文字の大きさがおかしいときは、このウィンドウの上の丸い矢印を押してアプリを開き直してください。</string>
     <string name="spatial_wide_view_cannot_disable">このアプリは横向きでしか動作しないため、ワイド表示はオンのままです。</string>
     <string name="spatial_fix_open_shizuku">Shizuku を開く</string>
     <string name="spatial_fix_allow_shizuku">Shizuku で Pocket XR を許可</string>
@@ -1180,7 +1200,7 @@
     <string name="spatial_flat_no_permission_reason">Shizuku は実行中ですが、まだ Pocket XR を許可していません。スマホの Shizuku の確認で許可してください。</string>
     <string name="spatial_flat_not_installed">フラットモード: Shizuku がインストールされていません</string>
     <string name="spatial_flat_not_installed_reason">アプリのパネルには、Google Play の Shizuku をワイヤレスデバッグで起動する必要があります。</string>
-    <string name="spatial_sbs_on_notice">3D サイドバイサイド: それぞれの目に片方が見えます</string>
+    <string name="spatial_sbs_on_notice">3D サイドバイサイド: 左右 2 つに分かれた動画専用です</string>
     <string name="spatial_sbs_mono_notice">3D サイドバイサイド: 奥行きを見るにはグラスを 3D に切り替えてください</string>
     <string name="spatial_sbs_switching_notice">3D サイドバイサイド: グラスを 3D に切り替えています</string>
     <string name="spatial_sbs_off_notice">3D サイドバイサイド オフ</string>

@@ -17,6 +17,7 @@ import com.hayeco.flipspaces.core.spatial.GlassesSurface
 import com.hayeco.flipspaces.core.spatial.LaunchSource
 import com.hayeco.flipspaces.core.spatial.MirrorOnlyNotice
 import com.hayeco.flipspaces.core.spatial.ModeChoice
+import com.hayeco.flipspaces.core.spatial.PresentedSpace
 import com.hayeco.flipspaces.core.spatial.SpaceRouter
 import com.hayeco.flipspaces.core.spatial.SpatialModeChooser
 import com.hayeco.flipspaces.platform.AppLauncher
@@ -42,6 +43,13 @@ object SpaceRouting {
         SpaceActivity.runningOn(displayId) != null || SpaceSession.state.value.running
 
     /**
+     * The glasses on display [displayId] only mirror this phone and the Space is drawn there from the phone
+     * ([PresentedSpace]). Not with DeX installed: turning DeX on gives a real screen, so its advice stays.
+     */
+    fun onlyPresents(context: Context, displayId: Int): Boolean =
+        !com.hayeco.flipspaces.platform.WindowingProbe.dexInstalled(context) && AppLauncher.presentsSpace(context, displayId, refused = false)
+
+    /**
      * Puts Pocket XR on the glasses: the Space, or in flat mode the DeX home with the banner.
      * [where] names the caller for the log. Returns null on success, else the message to show.
      */
@@ -49,7 +57,8 @@ object SpaceRouting {
         // 1.6.81 (Flip 6, no DeX): the app and the shell were both refused on this display, so another try would do
         // nothing the user can see. Say why instead.
         val dex = com.hayeco.flipspaces.platform.WindowingProbe.dexInstalled(caller)
-        if (MirrorOnlyNotice.skip(GlassesAutoOpen.shellRefusedOn, display.id, dex)) {
+        // Presentation mode still draws the Space there from the phone when the display takes one.
+        if (MirrorOnlyNotice.skip(GlassesAutoOpen.shellRefusedOn, display.id, dex) && !AppLauncher.presentsSpace(caller, display.id, refused = true)) {
             ModeLog.decided("$where, display ${display.id}", choice(caller), "not tried: Android and the shell already refused the Space here (the glasses only mirror)")
             return MirrorOnlyNotice.message(dex)
         }
@@ -68,7 +77,14 @@ object SpaceRouting {
                 SpacesLauncher.openHome(caller, display)
                     ?: caller.getString(R.string.home_space_refused_flat_home, failure.message)
             }
-            GlassesSurface.FLAT_HOME -> SpacesLauncher.openHome(caller, display)
+            GlassesSurface.FLAT_HOME -> {
+                // Unreleased (a vivo V2562, 23 Dec 2026): a phone that only mirrors refuses the flat home too, and its raw
+                // "Permission Denial" was all the user saw. The Space opens by itself once the helper runs.
+                val instead = PresentedSpace.insteadOfFlatHome(onlyPresents(caller, display.id), SpacesState.banner.value)
+                if (instead == null) return SpacesLauncher.openHome(caller, display)
+                ModeLog.decided("$where, display ${display.id}", choice, "flat home not tried: the glasses only mirror; said what the Space needs instead")
+                instead
+            }
         }
     }
 
@@ -109,6 +125,15 @@ object SpaceRouting {
 
     /** The banner's one-tap fix. Shizuku and the Play Store open on the phone, where Mike starts Shizuku. */
     fun fix(caller: Activity, fix: FlatFix) {
+        // Unreleased (built-in helper, stage 2): with Pocket XR's own helper, the same buttons read "Start helper" and
+        // "Set up helper" (FlatFix.buttonLabel), and do that instead of opening Shizuku or its Play page.
+        if (com.hayeco.flipspaces.platform.ShellAccess.builtIn(caller)) {
+            when (fix) {
+                FlatFix.OPEN_SHIZUKU -> com.hayeco.flipspaces.platform.helper.HelperFix.start(caller)
+                FlatFix.ALLOW_SHIZUKU, FlatFix.GET_SHIZUKU -> com.hayeco.flipspaces.platform.helper.HelperFix.openSetup(caller)
+            }
+            return
+        }
         when (fix) {
             FlatFix.OPEN_SHIZUKU -> {
                 val intent = caller.packageManager.getLaunchIntentForPackage(ShizukuBridge.PACKAGE)
@@ -120,6 +145,11 @@ object SpaceRouting {
     }
 
     fun openShizukuPage(caller: Activity) {
+        // Unreleased (built-in helper, stage 2): "get" the helper is its setup screen (the Spatial windows screen's button).
+        if (com.hayeco.flipspaces.platform.ShellAccess.builtIn(caller)) {
+            com.hayeco.flipspaces.platform.helper.HelperFix.openSetup(caller)
+            return
+        }
         val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuBridge.PACKAGE}"))
         if (!startOnPhone(caller, market)) {
             startOnPhone(caller, Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${ShizukuBridge.PACKAGE}")))

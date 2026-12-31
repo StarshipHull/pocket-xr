@@ -22,8 +22,13 @@ android {
         // 1.6.72: 271 (1.6.71 was 270). 1.6.72.1-test15: 272, a test build with the VITURE Pro, mouse and keyboard,
         // Immersive layouts, full-screen Back and PC screen fixes.
         // 1.6.73: 273, those fixes released.
-        versionCode = 298
-        versionName = "1.6.86"
+        // 1.6.87: 303, Pocket XR's own helper replaces Shizuku (299 to 302 were test builds).
+        // 1.6.90: 308 (307 was the 6doftest4 test build).
+        // 1.6.91: 314 (309 to 313 were test builds).
+        // 1.6.92: 315. 1.6.93: 316. 1.6.94: 319 (317 and 318 were test builds). 1.6.95: 321 (320 was mirrortest3). 1.6.96: 323 (322 was cursortest1). 1.6.97: 324. 1.6.98: 325. 1.6.99: 326.
+        // 1.7.5: 339. 1.7.6: 344 (340-343 were gpuprobe1, fencetest1, nettest2, fencetest2). 1.7.7: 345. 1.7.8: 348 (346-347 were sfrate1, vres1). 1.8.0: 350 (349 was fliptest1). 1.9.0: 357 (351 to 354 were ai3dtest1 to 3 and kbtest1, 355 and 356 were 1.9.0 builds that were never published). 1.9.1: 360 (358 was never signed, 359 is xbx3dtest1). 1.9.2: 361. 1.9.3: 362. 1.9.4: 363. 1.9.5: 364. 1.9.6: 365. 1.9.7: 366. 1.9.8: 367. 1.9.9: 392 (368 to 391 were mirrorvideo1 to 13 and cinema1 to 11). 1.9.10: 400 (393 to 399 were test builds). 1.9.11: 403 (401 and 402 were sidecam2 and scroll1).
+        versionCode = 403
+        versionName = "1.9.11"
         // The Flip 7 is arm64; MediaPipe's native code for other ABIs only adds size.
         ndk { abiFilters += "arm64-v8a" }
         // 1.5.2: Google Play requires every native library to load on 16 KB memory pages. NDK r27 still links with 4 KB
@@ -158,6 +163,8 @@ android {
                 jniLibs.directories.add("src/npu/jniLibs")
                 assets.directories.add("src/npu/assets")
             }
+            // AI 3D (experimental): its depth model, only in builds made with it, Google Play's too (docs/AI-3D.md).
+            assets.directories.add("src/ai3d/assets")
         }
         // 1.2.1: REQUEST_INSTALL_PACKAGES for the add-on's one-tap install, in every release but Google Play's (debug
         // builds declare it in src/debug).
@@ -197,12 +204,19 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    // Unreleased: the built-in shell helper (platform/helper), a second way to the shell user beside Shizuku.
+    // Its Bouncy Castle (bcprov-jdk15to18 1.81) is left out: the app already has bcprov-jdk18on 1.87 (PC screens), the
+    // same classes, newer.
+    implementation(libs.libadb.android) { exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18") }
+    implementation(libs.conscrypt.android)
     implementation(libs.mediapipe.tasks.vision)
     // 0.5.43: the hand models on the Exynos 2500's NPU (NpuHandEngine). The AAR's libLiteRt.so is replaced by our own
     // LiteRT v2.3.2 build in jniLibs, which exports what the Samsung dispatch needs. 0.5.96: the NPU models and that
     // build are not in the public repository; without them hand tracking runs MediaPipe on the GPU or CPU. 1.1.14: GitHub
     // releases fetch them into src/npu (sourceSets below, docs/RELEASE.md).
     implementation("com.google.ai.edge.litert:litert:2.3.2")
+    // AI 3D (experimental): LiteRT's OpenCL and OpenGL runner for its depth model, only in builds that carry the model.
+    if (file("src/ai3d/assets").exists()) implementation("com.google.ai.edge.litert:litert-gpu:2.3.2")
     // 0.5.3: EGL images of the panel ImageReaders' HardwareBuffers (eglCreateImageFromHardwareBuffer).
     implementation(libs.androidx.graphics.core)
     // 0.5.49: the release build's lint (InvalidFragmentVersionForActivityResult): a library brings an old Fragment, under
@@ -240,4 +254,10 @@ tasks.matching { it.name == "minifyReleaseWithR8" }.configureEach {
             throw GradleException("R8 removed what pairing with a PC needs (proguard-rules.pro): " + removed.joinToString())
         }
     }
+}
+
+// Unreleased (built-in shell helper): conscrypt-android's classes would shadow the desktop Conscrypt Robolectric runs on,
+// and its Android native library does not load on a PC, so the unit tests leave it out.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
 }

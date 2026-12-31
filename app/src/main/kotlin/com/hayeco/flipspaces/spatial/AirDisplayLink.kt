@@ -20,12 +20,15 @@ object AirDisplayLink {
 
     /** The mode the plugged in Air reports. */
     fun mode(context: Context): Int {
+        // The XBX glasses' MCU is held by head tracking's heartbeat, so they are asked over that link.
+        if (XbxStereo.connected(context)) return XbxStereo.mode(context)
         val payload = exchange(context, AirDisplayMode.getMode(), AirDisplayMode.CMD_GET_MODE)
         return AirDisplayMode.modeOf(payload) ?: throw IOException("the glasses' answer to get mode was too short")
     }
 
     /** Asks the plugged in Air for [mode] ([AirDisplayMode.MODE_2D] or [AirDisplayMode.MODE_3D_SBS]). */
     fun set(context: Context, mode: Int) {
+        if (XbxStereo.connected(context)) return XbxStereo.setByUser(context, mode)
         val payload = exchange(context, AirDisplayMode.setMode(mode), AirDisplayMode.CMD_SET_MODE)
         if (!AirDisplayMode.setTaken(payload)) throw IOException("the glasses did not take mode $mode (answer ${payload.firstOrNull()})")
     }

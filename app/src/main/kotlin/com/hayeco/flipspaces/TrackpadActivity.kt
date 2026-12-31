@@ -99,7 +99,7 @@ import com.hayeco.flipspaces.spatial.SpaceSession
  * 0.4.8: while the Space is up a [KeySink] window takes the keys sent to the phone (phone Back
  * goes to the Space). The sink takes no touches, so the trackpad stays not focusable.
  */
-class TrackpadActivity : Activity(), PadHost {
+open class TrackpadActivity : Activity(), PadHost {
     private val keySink by lazy {
         KeySink(this, takesMouse = { touchscreen }) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
     }
@@ -238,6 +238,8 @@ class TrackpadActivity : Activity(), PadHost {
             }
             // 0.5.17 cover screen: the cutouts and corners may only be known now.
             if (cover) v.post { updateCoverLayout() }
+            // 1.6.92: the phone's navigation buttons came, went or moved side (rotation): the page is placed clear of them.
+            if (!cover && insets.getInsets(WindowInsets.Type.tappableElement()) != screen.placedNavButtons) v.post { v.requestLayout() }
             v.onApplyWindowInsets(insets)
         }
         screen.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
@@ -269,8 +271,9 @@ class TrackpadActivity : Activity(), PadHost {
         // Unreleased (Woodboah, an Aura puck): never by itself on an Android XR device, where its glasses steps cannot work.
         val forSomethingElse = intent.getBooleanExtra(EXTRA_AUTO, false) || intent.getBooleanExtra(EXTRA_MENU, false) || intent.getBooleanExtra(EXTRA_GLASSES_CHECK, false) ||
             !com.hayeco.flipspaces.core.XrHost.tourMayOpenByItself(XrHomeActivity.isAndroidXr(this))
-        val opening = com.hayeco.flipspaces.core.tutorial.Tour.onTrackpadOpen(tourPrefs.memory, openedByItself = forSomethingElse, cover = cover)
-        tourPrefs.memory = com.hayeco.flipspaces.core.tutorial.Tour.after(tourPrefs.memory, opening)
+        val tourBefore = tourPrefs.memory
+        val opening = com.hayeco.flipspaces.core.tutorial.Tour.onTrackpadOpen(tourBefore, openedByItself = forSomethingElse, cover = cover)
+        tourPrefs.memory = com.hayeco.flipspaces.core.tutorial.Tour.after(tourBefore, opening)
         Log.i(TAG, "tour at the trackpad's open: $opening")
         when (opening) {
             com.hayeco.flipspaces.core.tutorial.Tour.Opening.SHOW -> openTour()
@@ -280,6 +283,9 @@ class TrackpadActivity : Activity(), PadHost {
                 screen.showIntro(com.hayeco.flipspaces.core.pointer.IntroPages.firstRun(prefs.landscapeDevice, rotation != null, settings.oneFingerScroll))
             com.hayeco.flipspaces.core.tutorial.Tour.Opening.NOTHING -> Unit
         }
+        // Unreleased (Mike, 19 Dec 2026): after an update, what's new, once, over an ordinary open on the main screen. Never
+        // with the tour (a new install only remembers its version), on the cover, or over a trackpad that opened by itself.
+        WhatsNewActivity.offer(this, tourBefore, canShow = !forSomethingElse && !cover && opening == com.hayeco.flipspaces.core.tutorial.Tour.Opening.NOTHING)
     }
 
     /** 0.5.101: the trackpad already open, then Settings' Trackpad row: onResume reads the new intent. */
@@ -533,13 +539,22 @@ class TrackpadActivity : Activity(), PadHost {
         // The screen-lock overlay: back from the screen going off (a pocket), the pad is locked.
         if (screenWentOff) {
             screenWentOff = false
-            if (SpaceSession.active) screen.showLock(true)
+            // Presentation mode (Flip 6 tester, mirrortest2: "phone screen fully off in lock mode"): a Space drawn from the phone (Presentation
+            // mode) shows only while the phone's screen is on, so the lock comes back as Pocket mode: black, lowest
+            // brightness and kept on. Not tried on a phone.
+            if (SpaceSession.active && com.hayeco.flipspaces.spatial.SpaceActivity.alive()?.presented == true) {
+                Log.i(TAG, "the screen went off with the Space drawn from the phone: Pocket mode instead of the lock")
+                pocketMode()
+            } else if (SpaceSession.active) screen.showLock(true)
         }
         submit(PadSignal.Mode(padMode))
         updateSensor()
         main.removeCallbacks(ticker)
         main.post(ticker)
         offerShizuku()
+        // Unreleased: Shizuku's note, without which no window opens, is not covered by the USB one.
+        val shell = com.hayeco.flipspaces.platform.ShizukuBridge.status(this) == com.hayeco.flipspaces.core.ShizukuStatus.READY
+        usbOfferFromMs = SystemClock.uptimeMillis() + if (shell) 0L else 16_000L
     }
 
     /**
@@ -559,6 +574,21 @@ class TrackpadActivity : Activity(), PadHost {
             }
             return
         }
+        // Unreleased (built-in helper, stage 2): Pocket XR's own helper is stopped after every phone restart; the note
+        // offers to start it at one tap (HelperFix.start, via the banner's fix). Not set up: no note, as with Shizuku.
+        if (com.hayeco.flipspaces.platform.ShellAccess.builtIn(this)) {
+            if (status != com.hayeco.flipspaces.core.ShizukuStatus.NOT_RUNNING) return
+            // Unreleased: it starts by itself where it can, so nothing is asked until that has failed ([helperAsked]).
+            if (com.hayeco.flipspaces.platform.helper.HelperAutoStart.pending ||
+                com.hayeco.flipspaces.platform.helper.BuiltInShell.helperStatus(this) == com.hayeco.flipspaces.core.shell.HelperStatus.STARTING
+            ) return
+            Log.i(TAG, "Pocket XR's helper is paired but not running: the trackpad offers to start it")
+            screen.showAction(getString(R.string.pad_shizuku_start_helper), getString(R.string.pad_shizuku_start_action_helper)) {
+                Log.i(TAG, "Pocket XR's helper started from the trackpad's note")
+                SpaceRouting.fix(this, com.hayeco.flipspaces.core.spatial.FlatFix.OPEN_SHIZUKU)
+            }
+            return
+        }
         if (status != com.hayeco.flipspaces.core.ShizukuStatus.NOT_RUNNING) return
         Log.i(TAG, "Shizuku is installed but not running: the trackpad offers to start it")
         screen.showAction(getString(R.string.pad_shizuku_start), getString(R.string.pad_shizuku_start_action)) {
@@ -567,8 +597,34 @@ class TrackpadActivity : Activity(), PadHost {
         }
     }
 
+    /** Unreleased: this spell of missing USB access was offered here; the note comes back when the trackpad does. */
+    private var usbOffered = false
+
+    /** Unreleased: the last [com.hayeco.flipspaces.platform.helper.HelperAutoStart.asked] this trackpad offered Start helper for. */
+    private var helperAsked = com.hayeco.flipspaces.platform.helper.HelperAutoStart.asked
+
+    private var usbOfferFromMs = 0L
+
+    /**
+     * Unreleased (a Flip 6 tester, XBX A01+: Android's USB prompt was missed and head tracking stayed off until a replug):
+     * once Pocket XR has stopped asking on its own, the trackpad offers the prompt at one tap.
+     */
+    private fun offerUsbAccess() {
+        if (!com.hayeco.flipspaces.spatial.HeadTracker.usbAsksSpent.value) {
+            usbOffered = false
+            return
+        }
+        if (usbOffered || SystemClock.uptimeMillis() < usbOfferFromMs) return
+        usbOffered = true
+        Log.i(TAG, "head tracking still has no USB access: the trackpad offers Android's prompt again")
+        screen.showAction(getString(R.string.pad_usb_needed), getString(R.string.head_allow_usb), millis = 20_000L) {
+            com.hayeco.flipspaces.spatial.HeadTracker.askUsbAgain("the trackpad's note")
+        }
+    }
+
     override fun onPause() {
         resumed = false
+        usbOffered = false
         com.hayeco.flipspaces.pointer.PointerSetupNeed.trackpadInFront = false
         // 1.2.3 (issue 59): the Game controller lets go too (touches lifted, the gamepad centred), via releaseGameKeys.
         // 1.2.3 (issue 59): a game key held as the trackpad goes is let go, so the game is not left holding it.
@@ -601,6 +657,7 @@ class TrackpadActivity : Activity(), PadHost {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
         }
+        setupWork.shutdown()
         super.onDestroy()
     }
 
@@ -873,6 +930,7 @@ class TrackpadActivity : Activity(), PadHost {
 
         private fun tick() {
             val now = SystemClock.uptimeMillis()
+            offerUsbAccess()
             // 0.5.37: the Control Center's requests from the glasses, then this trackpad's state for it to show.
             while (true) {
                 when (val r = SpaceSession.padRequests.poll() ?: break) {
@@ -912,6 +970,13 @@ class TrackpadActivity : Activity(), PadHost {
             }
             // Unreleased (John Davis): the open Menu follows the focused window.
             screen.refreshDrawerForFocus()
+            // Unreleased (6DoF): Space locked comes and goes with a live 6DoF source, so the open Menu shows it then,
+            // without leaving and opening it again.
+            val sixDofNow = com.hayeco.flipspaces.core.spatial.SixDof.live
+            if (sixDofNow != shownSixDof) {
+                shownSixDof = sixDofNow
+                screen.refreshDrawer()
+            }
             if (unlock.tick(now)) unlocked()
             if (screen.locked) screen.lockProgress(unlock.progress(now), unlock.holding)
             while (true) buzz(SpaceSession.haptics.poll() ?: break)
@@ -930,6 +995,13 @@ class TrackpadActivity : Activity(), PadHost {
                 pointerCard.refresh()
             }
             checkGlassesSetup(now)
+            // Unreleased (a tester's logs): the helper stopped with the trackpad open and could not be started again: offered here too.
+            com.hayeco.flipspaces.platform.helper.HelperAutoStart.asked.let { a ->
+                if (a != helperAsked) {
+                    helperAsked = a
+                    offerShizuku()
+                }
+            }
             // 1.6.75: glasses plugged in or out while the trackpad is open, once a second.
             if (now - promptCheckedMs >= 1_000L) refreshSpacePrompt()
         }
@@ -1027,12 +1099,35 @@ class TrackpadActivity : Activity(), PadHost {
     /** The mode the Air last reported, or null before a reading. */
     @Volatile private var airMode: Int? = null
 
+    /** The plug-in [airMode] and [airNote] are from: Android gives glasses a new device name each time. */
+    @Volatile private var airDevice: String? = null
+
+    /**
+     * The mode the Menu shows. The XBX glasses' is kept by [com.hayeco.flipspaces.spatial.XbxStereo], which every switch and
+     * unplug goes through. An Air's is only as good as its plug-in (a tester's Menu said 3D after they were unplugged in 3D
+     * and came back in 2D).
+     */
+    private fun airModeNow(): Int? {
+        val device = com.hayeco.flipspaces.spatial.AirImuLink.find(this)
+        if (device?.deviceName != airDevice) {
+            airDevice = device?.deviceName
+            airMode = null
+            if (!airBusy) airNote = null
+        }
+        return if (xbx()) com.hayeco.flipspaces.spatial.XbxStereo.known.value else airMode
+    }
+
+    private fun xbx(): Boolean = com.hayeco.flipspaces.spatial.XbxStereo.connected(this)
+
     /** What the mode row says while there is no mode: reading, or the last problem. */
     @Volatile private var airNote: String? = null
 
     @Volatile private var airBusy = false
 
-    override fun airDisplayOffered(): Boolean = com.hayeco.flipspaces.spatial.AirImuLink.find(this) != null
+    override fun airDisplayOffered(): Boolean = com.hayeco.flipspaces.spatial.AirImuLink.find(this) != null && !xbx()
+
+    // Only once the mode is known: reading it would start the heartbeat, which takes the glasses' own buttons over.
+    override fun xbxDisplayShown(): Boolean = xbx() && com.hayeco.flipspaces.spatial.XbxStereo.known.value != null
 
     override fun airDisplayOn(): Boolean = com.hayeco.flipspaces.spatial.SpaceStore(this).airDisplayMode
 
@@ -1045,18 +1140,19 @@ class TrackpadActivity : Activity(), PadHost {
     }
 
     override fun airDisplayLine(): String {
-        if (airMode == null && airNote == null && !airBusy) airRead(0L)
-        return airMode?.let { com.hayeco.flipspaces.core.spatial.AirDisplayMode.label(it) } ?: airNote ?: getString(R.string.pad_air_reading)
+        val mode = airModeNow()
+        if (mode == null && airNote == null && !airBusy) airRead(0L)
+        return mode?.let { com.hayeco.flipspaces.core.spatial.AirDisplayMode.label(it) } ?: airNote ?: getString(R.string.pad_air_reading)
     }
 
-    override fun airDisplayAction(): String = when (val m = airMode) {
+    override fun airDisplayAction(): String = when (val m = airModeNow()) {
         null -> getString(R.string.pad_air_read_again)
         else -> getString(if (com.hayeco.flipspaces.core.spatial.AirDisplayMode.isSideBySide(m)) R.string.pad_air_switch_to_2d else R.string.pad_air_switch_to_3d)
     }
 
     override fun airDisplaySwitch() {
         if (airBusy) return
-        val from = airMode
+        val from = airModeNow()
         if (from == null) {
             airRead(0L)
             return
@@ -1197,6 +1293,12 @@ class TrackpadActivity : Activity(), PadHost {
 
     private fun toast(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
 
+    override fun focusedAi3d(): Pair<String, Boolean>? = if (SpaceSession.active) SpaceSession.focusedAi3d else null
+
+    override fun ai3dChosen(on: Boolean) {
+        if (SpaceSession.active) SpaceSession.send(SpaceCommand.Ai3d(on))
+    }
+
     override fun sideBySideChosen(on: Boolean) {
         if (SpaceSession.active) SpaceSession.send(SpaceCommand.SideBySide(on))
     }
@@ -1247,6 +1349,7 @@ class TrackpadActivity : Activity(), PadHost {
         prefs.curveDefault = 0f
         prefs.newWindowSize = com.hayeco.flipspaces.core.spatial.NewWindowSize.DEFAULT_PERCENT
         prefs.newWindowDistance = com.hayeco.flipspaces.core.spatial.NewWindowSize.DEFAULT_DISTANCE_M
+        prefs.immersiveFlat = false
         prefs.applyCurve()
         followChosen(FollowMode.BODY_ANCHOR)
         Log.i(TAG, "trackpad settings reset to Pocket XR's defaults (the Menu)")
@@ -1276,6 +1379,8 @@ class TrackpadActivity : Activity(), PadHost {
         startActivity(Intent(this, TourActivity::class.java))
     }
 
+    override fun openWhatsNew() = WhatsNewActivity.open(this)
+
     override fun introPages(): List<com.hayeco.flipspaces.core.pointer.IntroPage> =
         com.hayeco.flipspaces.core.pointer.IntroPages.trackpad(prefs.landscapeDevice, rotation != null, settings.oneFingerScroll)
 
@@ -1295,7 +1400,8 @@ class TrackpadActivity : Activity(), PadHost {
 
     /** The glasses plugged in, else the ones the Space last ran on (the model from their display's EDID). */
     private fun checkTarget(): Pair<com.hayeco.flipspaces.core.spatial.GlassesModel, Plugged?>? {
-        val p = plugged()
+        // 1.6.94 (Play ANR): the glasses seen by the last check off the main thread, not UsbManager here.
+        val p = lastPlugged
         val model = p?.model ?: spaceStore.model.takeIf { it != com.hayeco.flipspaces.core.spatial.GlassesModel.UNKNOWN } ?: return null
         return model to p
     }
@@ -1332,19 +1438,51 @@ class TrackpadActivity : Activity(), PadHost {
     private var glassesCheckedMs = 0L
 
     /**
+     * 1.6.94 (Play ANR, TrackpadActivity on 1.6.63 and 1.6.72): UsbManager.getDeviceList and the launcher's app labels
+     * ([setupHost]) are binder calls that can stall for seconds, for example while the glasses' USB comes up. They ran
+     * on the main thread once a second, so the trackpad froze and Android called it an ANR. They run here now.
+     */
+    private val setupWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trackpad-setup-check") }
+    private var setupChecking = false
+
+    /** The glasses on USB as the last check off the main thread saw them. */
+    @Volatile private var lastPlugged: Plugged? = null
+
+    /**
      * 1.1.9, once a second from [ticker]: (issue 31) a glasses model plugged in for the first time shows its setup page
      * by itself, and glasses that are likely in their own Anchor mode get a card with one tap to that page. Never over
      * another card or the Menu, and not on the cover screen, so the page waits for the open phone.
      * 1.1.16 (issue 12): the setup check instead of the page, with what applies to this host too; once passed or skipped
      * it never opens by itself, and once passed the Anchor card is not shown either.
+     * 1.6.94: USB and the app labels are read on [setupWork]; the rest runs back on the main thread.
      */
     private fun checkGlassesSetup(now: Long) {
-        if (now - glassesCheckedMs < GLASSES_CHECK_MS) return
+        if (setupChecking || now - glassesCheckedMs < GLASSES_CHECK_MS) return
         glassesCheckedMs = now
         if (cover || screen.introOpen || screen.dialogOpen || screen.drawerOpen) return
-        val p = plugged()
+        setupChecking = true
+        runCatching {
+            setupWork.execute {
+                val p = plugged()
+                lastPlugged = p
+                val hasAdvice = runCatching {
+                    // setupHost is read here every time, so its first (slow) read is never on the main thread.
+                    val host = setupHost
+                    p != null && com.hayeco.flipspaces.core.spatial.GlassesSetup.page(p.model, host, p.productId).hasAdvice
+                }.getOrDefault(false)
+                runOnUiThread {
+                    setupChecking = false
+                    if (!isFinishing && !isDestroyed) glassesSetupChecked(p, hasAdvice)
+                }
+            }
+        }.onFailure { setupChecking = false }
+    }
+
+    /** The main-thread half of [checkGlassesSetup], with what [setupWork] read. */
+    private fun glassesSetupChecked(p: Plugged?, hasAdvice: Boolean) {
+        // The phone may have closed or a card opened while USB was read.
+        if (cover || screen.introOpen || screen.dialogOpen || screen.drawerOpen) return
         if (p != null) {
-            val hasAdvice = com.hayeco.flipspaces.core.spatial.GlassesSetup.page(p.model, setupHost, p.productId).hasAdvice
             if (com.hayeco.flipspaces.core.spatial.GlassesCheckMemory.showOnConnect(p.model.key, hasAdvice, prefs.glassesCheck, checkShownThisRun)) {
                 openGlassesCheck(p.model, p, "${p.model.label} connected (not passed here yet)")
                 return
@@ -1361,8 +1499,11 @@ class TrackpadActivity : Activity(), PadHost {
             com.hayeco.flipspaces.core.spatial.GlassesSetup.ANCHOR_CARD,
             ok = com.hayeco.flipspaces.core.spatial.GlassesSetup.ANCHOR_CARD_OK,
             cancel = com.hayeco.flipspaces.core.spatial.GlassesSetup.ANCHOR_CARD_LATER,
-        ) { openGlassesCheck(model, plugged(), "the Anchor card") }
+        ) { openGlassesCheck(model, lastPlugged, "the Anchor card") }
     }
+
+    /** Unreleased: whether the open Menu was built with a live 6DoF source (Space locked offered). */
+    private var shownSixDof = com.hayeco.flipspaces.core.spatial.SixDof.live
 
     override fun followChosen(mode: FollowMode) {
         if (!mode.available) {
@@ -1373,7 +1514,7 @@ class TrackpadActivity : Activity(), PadHost {
         prefs.follow = mode
     }
 
-    override fun currentFollow(): FollowMode = SpaceSession.follow
+    override fun currentFollow(): FollowMode = SpaceSession.follow.inUse
 
     override fun steadyOffered(): Boolean = com.hayeco.flipspaces.core.spatial.SteadyMode.offeredOn(com.hayeco.flipspaces.spatial.SpaceStore(this).model)
     override fun steadyOn(): Boolean = com.hayeco.flipspaces.spatial.GlassesDisplayControl.steadyOn
@@ -1466,7 +1607,7 @@ class TrackpadActivity : Activity(), PadHost {
     override fun glassesConnected(): Boolean = glassesSeen != null && !androidXr
 
     override fun spacePrompt(): com.hayeco.flipspaces.core.pointer.SpacePrompt =
-        com.hayeco.flipspaces.core.pointer.SpacePrompt.of(cover, SpaceSession.active, glassesSeen != null, androidXr)
+        com.hayeco.flipspaces.core.pointer.SpacePrompt.of(cover, SpaceSession.active, glassesSeen != null, androidXr, phoneLocked())
 
     /** The line for something that needs the Space: to plug the glasses in first when they are not, else to open it. */
     private fun spaceFirstLine(): String =
@@ -1487,7 +1628,26 @@ class TrackpadActivity : Activity(), PadHost {
         }
         val failure = SpaceRouting.openOnGlasses(this, glasses.display, "the trackpad's Open the Space")
         Log.i(TAG, "Open the Space from the trackpad, display ${glasses.display.id}: ${failure ?: "asked"}")
-        failure?.let { toast(it) }
+        if (failure == null) return
+        // Unreleased (a vivo V2562, 23 Dec 2026): what the Space still needs comes with the button that does it.
+        val banner = com.hayeco.flipspaces.SpacesState.banner.value
+        val fix = banner?.fix?.takeIf { failure == banner.reason }
+        if (fix != null || failure.length > LONG_TOAST_CHARS) longMessage(failure, fix) else toast(failure)
+    }
+
+    /**
+     * Unreleased (a tester on 1.6.92: the mirror-only message was cut off after two lines): Android 12 and later cut a
+     * toast to two lines, so a longer answer is shown in a dialog instead. With a [fix], its button does it.
+     */
+    private fun longMessage(text: String, fix: com.hayeco.flipspaces.core.spatial.FlatFix? = null) {
+        val dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setMessage(text)
+        if (fix == null) {
+            dialog.setPositiveButton(android.R.string.ok, null)
+        } else {
+            dialog.setPositiveButton(fix.buttonLabel) { _, _ -> SpaceRouting.fix(this, fix) }
+            dialog.setNegativeButton(android.R.string.cancel, null)
+        }
+        dialog.show()
     }
 
     /** The wallpaper picker ([WallpaperActivity]); Back comes back here. */
@@ -1739,7 +1899,10 @@ class TrackpadActivity : Activity(), PadHost {
                 com.hayeco.flipspaces.spatial.GlassesDisplayControl.userSteady(this, !steadyOn(), "the trackpad")
                 screen.refreshCover()
             }
-            CoverButton.KEYBOARD -> if (!down) screen.showText(true)
+            // Unreleased (John Davis): the keyboard in the glasses when that is the one chosen, else the phone's.
+            CoverButton.KEYBOARD -> if (!down) {
+                if (spatialKeyboardOn()) SpaceSession.send(SpaceCommand.ToggleKeyboard) else screen.showText(true)
+            }
             CoverButton.MOVE -> if (down) submit(PadSignal.Window(WindowAction.MOVE))
             CoverButton.RESIZE -> if (down) submit(PadSignal.Window(WindowAction.RESIZE))
             CoverButton.FURTHER, CoverButton.CLOSER -> {
@@ -1815,6 +1978,14 @@ class TrackpadActivity : Activity(), PadHost {
         prefs.newWindowDistance = metres
         prefs.applyCurve()
         Log.i(TAG, "new windows open %s m away".format(java.util.Locale.ROOT, com.hayeco.flipspaces.core.spatial.NewWindowSize.distanceText(prefs.newWindowDistance)))
+    }
+
+    override fun immersiveFlatOn(): Boolean = prefs.immersiveFlat
+
+    override fun immersiveFlatChosen(on: Boolean) {
+        prefs.immersiveFlat = on
+        prefs.applyCurve()
+        Log.i(TAG, "Immersive's screen is ${if (on) "flat" else "curved"} (the Menu)")
     }
 
     override fun currentWrap(): Boolean = prefs.wrap
@@ -1910,6 +2081,16 @@ class TrackpadActivity : Activity(), PadHost {
         Log.i(TAG, "Lock screens: ${if (on) "on" else "off"} (the trackpad)")
         if (on) buzz(PadHaptic.COVER_BUTTON)
         screen.showToast(getString(if (on) R.string.pad_screens_locked else R.string.pad_screens_unlocked))
+    }
+
+    override fun spatialKeyboardOn(): Boolean = com.hayeco.flipspaces.spatial.SpaceStore(this).spatialKeyboard
+
+    override fun spatialKeyboardChosen(on: Boolean) {
+        com.hayeco.flipspaces.spatial.SpaceStore(this).spatialKeyboard = on
+        Log.i(TAG, "keyboard: ${if (on) "in the glasses" else "the phone's"} (the Menu)")
+        buzz(PadHaptic.MODE)
+        // It shows at once, so the switch says what it does.
+        if (SpaceSession.active) SpaceSession.send(SpaceCommand.ShowKeyboard(on))
     }
 
     override fun snapWindowsOn(): Boolean = com.hayeco.flipspaces.spatial.SpaceStore(this).snapWindows
@@ -2195,6 +2376,7 @@ class TrackpadActivity : Activity(), PadHost {
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
                 Log.i(TAG, "keyguard dismissed from the trackpad")
+                runOnUiThread { refreshSpacePrompt() }
             }
 
             override fun onDismissCancelled() {
@@ -2452,6 +2634,8 @@ class TrackpadActivity : Activity(), PadHost {
 
     companion object {
         private const val TAG = "FlipSpaces/Trackpad"
+        /** Unreleased: about two lines of a toast; a longer answer goes in a dialog ([longMessage]). */
+        private const val LONG_TOAST_CHARS = 90
 
         /** 1.2.3 (issue 54): after a switch the Air's mode is read again this long later, once its screen is back. */
         private const val AIR_REREAD_MS = 4000L
@@ -2605,5 +2789,7 @@ private class KeySink(private val activity: Activity, private val takesMouse: ()
 
     companion object {
         private const val TAG = "FlipSpaces/Trackpad"
+        /** Unreleased: about two lines of a toast; a longer answer goes in a dialog ([longMessage]). */
+        private const val LONG_TOAST_CHARS = 90
     }
 }

@@ -4,14 +4,17 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import com.hayeco.flipspaces.Log
 import android.widget.Toast
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.hayeco.flipspaces.core.EmailApps
 import com.hayeco.flipspaces.core.LogBundle
 import com.hayeco.flipspaces.core.spatial.GlassesVendors
+import com.hayeco.flipspaces.spatial.Ai3dLog
 import com.hayeco.flipspaces.spatial.GlassesReportFile
 import com.hayeco.flipspaces.spatial.GlassesUsbList
 import com.hayeco.flipspaces.spatial.HeadDiagnosticsFile
@@ -36,6 +39,9 @@ object SendLogs {
     private const val TAG = "FlipSpaces/SendLogs"
     private const val PREFIX = "pocketxr-logs-"
 
+    /** What only email apps open. */
+    private val MAILTO get() = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+
     /** The zips kept in reports/: the newest few, so a second try does not pile them up. */
     private const val KEEP = 2
 
@@ -47,7 +53,19 @@ object SendLogs {
      * logs takes quite long. So long that I whish there were a progress screen"; 38 s on his Galaxy S20 for 64 MB of logs):
      * a dialog with a progress bar and how many log files are done stays up until the email opens.
      */
-    fun send(context: Context, owner: LifecycleOwner) {
+    fun send(context: Context, owner: LifecycleOwner) = make(context, owner) { file, info -> open(context, file, info) }
+
+    /** A tester's ask: the same zip in the phone's Downloads, to share in their own way. */
+    fun save(context: Context, owner: LifecycleOwner) = make(context, owner) { file, _ ->
+        val copy = withContext(Dispatchers.IO) {
+            runCatching { file.inputStream().use { Downloads.save(context.applicationContext, file.name, "application/zip", it) } }
+        }
+        copy.onSuccess { Log.i(TAG, "logs saved in Downloads as $it") }.onFailure { Log.w(TAG, "logs not saved in Downloads: ${it.message}") }
+        val said = copy.fold({ context.getString(R.string.pad_layouts_in_downloads, it) }, { context.getString(R.string.home_logs_not_zipped, it.message) })
+        Toast.makeText(context, said, Toast.LENGTH_LONG).show()
+    }
+
+    private fun make(context: Context, owner: LifecycleOwner, then: suspend (File, LogBundle.Info) -> Unit) {
         val bar = android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
         val count = android.widget.TextView(context).apply { gravity = android.view.Gravity.END }
         val pad = (20 * context.resources.displayMetrics.density).toInt()
@@ -77,7 +95,7 @@ object SendLogs {
         owner.lifecycleScope.launch {
             val made = withContext(Dispatchers.IO) { runCatching { build(context, progress) } }
             runCatching { dialog.dismiss() }
-            made.onSuccess { (file, info) -> open(context, file, info) }
+            made.onSuccess { (file, info) -> then(file, info) }
                 .onFailure {
                     Log.w(TAG, "logs not zipped: ${it.javaClass.simpleName}: ${it.message}")
                     Toast.makeText(context, context.getString(R.string.home_logs_not_zipped, it.message), Toast.LENGTH_LONG).show()
@@ -103,8 +121,15 @@ object SendLogs {
             android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             glasses = glasses,
             timeUtc = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date()),
+            screen = screen(context),
         )
     }
+
+    private fun screen(context: Context): String? = runCatching {
+        val c = context.resources.configuration
+        val bold = if (Build.VERSION.SDK_INT >= 31) c.fontWeightAdjustment.takeIf { it != android.content.res.Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED } else null
+        LogBundle.screenLine(c.screenWidthDp, c.screenHeightDp, c.densityDpi, android.util.DisplayMetrics.DENSITY_DEVICE_STABLE, c.fontScale, bold, c.locales[0].toLanguageTag())
+    }.getOrNull()
 
     internal fun build(context: Context, progress: ((Int, Int) -> Unit)? = null): Pair<File, LogBundle.Info> {
         AppLogFile.flush()
@@ -123,6 +148,7 @@ object SendLogs {
         val extras = buildList {
             runCatching { GlassesReportFile.build(context).text() }.onSuccess { add("glasses-report.txt" to it) }
                 .onFailure { add("glasses-report.txt" to "not made: ${it.javaClass.simpleName}: ${it.message}") }
+            Ai3dLog.text(context)?.let { add("ai-3d.txt" to it) }
             // 1.6.11: the XREAL Air 2 Ultra's first two raw camera frames, when hand tracking ran with one lately.
             com.hayeco.flipspaces.hands.uvc.UltraFrameDump.recent(context, MOTION_MAX_AGE_MS).forEach { f ->
                 runCatching { f.readText() }.onSuccess { add("ultra-camera/${f.name}" to it) }
@@ -146,26 +172,75 @@ object SendLogs {
                 Toast.makeText(context, context.getString(R.string.home_logs_not_attached, it.message), Toast.LENGTH_LONG).show()
                 return
             }
-        val send = email(uri, file.name, info)
-        // Email apps first (a mailto selector); with none, any app that takes the zip, still addressed to Mike.
-        val toEmail = Intent(send).apply { selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) }
+        openEmail(context, uri, file.name, info)
+    }
+
+    internal fun openEmail(context: Context, uri: Uri, name: String, info: LogBundle.Info) {
+        val send = email(uri, name, info)
+        // Email apps first, each by name ([EmailApps]); with none, any app that takes the zip, still addressed to Mike.
+        val screens = emailScreens(context, send)
+        val direct = EmailApps.direct(screens, defaultMailtoPackage(context))
+        Log.i(TAG, "email apps that take the logs: ${screens.joinToString { it.pkg }.ifEmpty { "none" }}; " +
+            if (direct != null) "opening ${direct.pkg}" else if (screens.isEmpty()) "the share sheet opens" else "asking which")
+        when {
+            direct != null -> start(context, send, direct, name)
+            screens.isEmpty() -> share(context, send, name)
+            else -> ask(context, send, screens, name)
+        }
+    }
+
+    /**
+     * Unreleased (Mike's Flip 7: the share sheet with Gmail installed): the phone's email apps, by the screen of each that
+     * takes the zip. Up to 1.9.0 this was one intent with a mailto: selector; see [EmailApps] for why that found nothing.
+     */
+    private fun emailScreens(context: Context, send: Intent): List<EmailApps.Screen> {
+        fun screens(intent: Intent) = runCatching {
+            context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrDefault(emptyList()).mapNotNull { it.activityInfo }
+            .filter { it.exported && it.packageName != context.packageName }
+            .map { EmailApps.Screen(it.packageName, it.name) }
+        return EmailApps.screens(mailto = screens(MAILTO), sendFile = screens(send))
+    }
+
+    private fun defaultMailtoPackage(context: Context): String? = runCatching {
+        context.packageManager.resolveActivity(MAILTO, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    }.getOrNull()
+
+    private fun ask(context: Context, send: Intent, screens: List<EmailApps.Screen>, name: String) {
+        val pm = context.packageManager
+        val names = screens.map { s ->
+            runCatching { pm.getApplicationInfo(s.pkg, 0).loadLabel(pm).toString() }.getOrDefault(s.pkg)
+        }
+        android.app.AlertDialog.Builder(context)
+            .setTitle(R.string.home_logs_which_email_app)
+            .setItems(names.toTypedArray()) { _, i -> start(context, send, screens[i], name) }
+            .show()
+    }
+
+    private fun start(context: Context, send: Intent, to: EmailApps.Screen, name: String) {
         try {
-            context.startActivity(toEmail)
+            context.startActivity(Intent(send).setClassName(to.pkg, to.activity))
+        } catch (e: RuntimeException) {
+            // Not found, or not allowed (SecurityException): the share sheet still gets the logs out.
+            Log.w(TAG, "${to.pkg} did not open: ${e.javaClass.simpleName}: ${e.message}")
+            share(context, send, name)
+        }
+    }
+
+    private fun share(context: Context, send: Intent, name: String) {
+        // 1.6.19 (Crr66: "I get a popup with a zip that I can share. But what mail address? So I canceled it"): the share
+        // sheet shows no address, so it is in its title, copied, and said in a note.
+        val sendTo = context.getString(R.string.home_logs_send_to, LogBundle.EMAIL)
+        runCatching {
+            val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+            clip?.setPrimaryClip(ClipData.newPlainText("email", LogBundle.EMAIL))
+        }
+        Toast.makeText(context, sendTo, Toast.LENGTH_LONG).show()
+        Log.i(TAG, "the share sheet opens with the logs, titled with Mike's address (copied)")
+        try {
+            context.startActivity(Intent.createChooser(send, sendTo))
         } catch (e: ActivityNotFoundException) {
-            // 1.6.19 (Crr66: "I get a popup with a zip that I can share. But what mail address? So I canceled it"): with
-            // no email app the share sheet shows no address, so it is in its title, copied, and said in a note.
-            val sendTo = context.getString(R.string.home_logs_send_to, LogBundle.EMAIL)
-            runCatching {
-                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                clip?.setPrimaryClip(ClipData.newPlainText("email", LogBundle.EMAIL))
-            }
-            Toast.makeText(context, sendTo, Toast.LENGTH_LONG).show()
-            Log.i(TAG, "no email app took the logs: the share sheet opens, titled with Mike's address (copied)")
-            try {
-                context.startActivity(Intent.createChooser(send, sendTo))
-            } catch (e2: ActivityNotFoundException) {
-                Toast.makeText(context, context.getString(R.string.home_logs_no_email_app, file.name), Toast.LENGTH_LONG).show()
-            }
+            Toast.makeText(context, context.getString(R.string.home_logs_no_email_app, name), Toast.LENGTH_LONG).show()
         }
     }
 

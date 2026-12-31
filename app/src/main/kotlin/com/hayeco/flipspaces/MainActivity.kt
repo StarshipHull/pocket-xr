@@ -63,9 +63,28 @@ class MainActivity : ComponentActivity() {
         if (i?.action != Intent.ACTION_MAIN && i?.action != null) return false
         // Unreleased (Woodboah, an Aura puck): on an Android XR device itself, the XR home with the PC screens instead.
         val home = if (XrHomeActivity.home(this) == com.hayeco.flipspaces.core.XrHost.Home.XR_HOME) XrHomeActivity::class.java else TrackpadActivity::class.java
-        startActivity(Intent(this, home).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        // Unreleased (crash report, Galaxy S23 Ultra on Android 17, 1.6.96): Android refused this start ("Activity could
+        // not be started", START_CANCELED, which the system returns when its own start step throws) and the app closed
+        // at launch. If the trackpad can't be opened, this phone screen stays instead, with its Open trackpad button.
+        if (!startTrackpad(Intent(this, home).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))) return false
         finish()
         return true
+    }
+
+    /**
+     * Unreleased: starts [intent] (the trackpad in its own task). If Android refuses it, tries once more inside this
+     * screen's task, which skips the trackpad's existing task. False, with a message, when both are refused.
+     */
+    private fun startTrackpad(intent: Intent): Boolean {
+        val first = runCatching { startActivity(intent) }.exceptionOrNull() ?: return true
+        Log.w("FlipSpaces/Mode", "the trackpad could not be started: ${first.message}; trying in this task", first)
+        val again = Intent(intent).apply {
+            flags = flags and (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).inv()
+        }
+        val second = runCatching { startActivity(again) }.exceptionOrNull() ?: return true
+        Log.e("FlipSpaces/Mode", "the trackpad could not be started again: ${second.message}", second)
+        android.widget.Toast.makeText(this, R.string.trackpad_open_failed, android.widget.Toast.LENGTH_LONG).show()
+        return false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,8 +130,15 @@ class MainActivity : ComponentActivity() {
                 val assessment = remember(connected, hosting, resumes) {
                     connected?.let { SpacesLauncher.assess(this, it.display) }
                 }
+                val presents = remember(connected?.display?.id, assessment?.mode) {
+                    connected != null && SpaceRouting.onlyPresents(this, connected.display.id)
+                }
                 val settingsTarget = remember(resumes) { SettingsShortcuts.best(this) }
-                val surface = remember(resumes, connected?.display?.id) { SpaceRouter.surfaceFor(SpaceRouting.choice(this)) }
+                // Unreleased (Mike's Flip 7 on 1.6.87, 13 Dec 2026: Start on the helper screen started the helper, but the
+                // Space only opened after the phone was locked and unlocked): the surface was worked out once per resume, so
+                // a helper that started with this screen in front left it on the flat choice, and nothing opened the Space.
+                // The helper coming up clears the flat banner ([GlassesAutoOpen]), so the banner changing works it out again.
+                val surface = remember(resumes, connected?.display?.id, banner) { SpaceRouter.surfaceFor(SpaceRouting.choice(this)) }
 
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     resumes++
@@ -144,10 +170,11 @@ class MainActivity : ComponentActivity() {
                     } else if (SpaceActivity.runningOn(connected.display.id) != null) {
                         // 0.4.3: a Space already up stays (with Shizuku down it shows placeholders), never swapped for the flat home.
                         Log.i("FlipSpaces/Mode", "main screen plug-in step, display ${connected.display.id}: the Space is already up; kept")
+                        SpaceActivity.runningOn(connected.display.id)?.onGlassesDisplay(connected.display.id, "the main screen kept it")
                     } else if (!com.hayeco.flipspaces.core.OpenOnPlugIn.mainScreenOpens(GlassesReadyService.openOnPlugIn(this@MainActivity))) {
                         // Unreleased (the Beam Pro tester): the switch is off; the Open button still opens them.
                         Log.i("FlipSpaces/Mode", "main screen plug-in step, display ${connected.display.id}: Open on the glasses when plugged in is off; not opened")
-                    } else if (assessment?.mode != ContentMode.MIRROR && GlassesAutoOpen.claim(PlugIn.key(connected.display.id, surface))) {
+                    } else if ((assessment?.mode != ContentMode.MIRROR || presentsSpace(connected.display.id, surface)) && GlassesAutoOpen.claim(PlugIn.key(connected.display.id, surface))) {
                         // Shared with GlassesAutoOpen, which opens the glasses from any other
                         // Pocket XR screen or the background: each display and surface once.
                         message = openHome(connected, "plug-in")
@@ -157,6 +184,7 @@ class MainActivity : ComponentActivity() {
                 PhoneScreen(
                     glasses = glasses,
                     hosting = assessment,
+                    presents = presents,
                     settingsTarget = settingsTarget,
                     apps = AppCatalog.prepare(allApps, packageName, query),
                     query = query,
@@ -179,20 +207,22 @@ class MainActivity : ComponentActivity() {
                     onOpenHands = { startActivity(Intent(this, HandsActivity::class.java)) },
                     // 1.6.33 (Crr66: two Pocket XR lock screens in the app overview): with no NEW_TASK the trackpad's own
                     // task affinity was ignored and a second trackpad opened in this screen's task, beside the first.
-                    onOpenTrackpad = { startActivity(trackpadIntent()) },
-                    onOpenTrackpadSettings = { startActivity(trackpadIntent().putExtra(TrackpadActivity.EXTRA_MENU, true)) },
+                    onOpenTrackpad = { startTrackpad(trackpadIntent()) },
+                    onOpenTrackpadSettings = { startTrackpad(trackpadIntent().putExtra(TrackpadActivity.EXTRA_MENU, true)) },
                     onOpenSpatial = { startActivity(Intent(this, SpatialActivity::class.java)) },
                     onOpenHeadTracking = { startActivity(Intent(this, HeadTrackingActivity::class.java)) },
                     onGlassesReport = {
-                        val file = com.hayeco.flipspaces.spatial.GlassesReportFile.share(this)
-                        message = if (file != null) getString(R.string.home_glasses_report_saved, file.name) else getString(R.string.home_glasses_report_not_saved)
+                        val copy = com.hayeco.flipspaces.spatial.GlassesReportFile.share(this)
+                        message = if (copy != null) getString(R.string.pad_layouts_in_downloads, copy) else getString(R.string.home_glasses_report_not_saved)
                     },
                     onSendLogs = { SendLogs.send(this, this) },
+                    onSaveLogs = { SendLogs.save(this, this) },
                     onOpenTour = { startActivity(Intent(this, TourActivity::class.java)) },
+                    onOpenWhatsNew = { WhatsNewActivity.open(this) },
                     onOpenPcScreens = { startActivity(Intent(this, XrHomeActivity::class.java)) },
                     // 1.6.75: the wallpaper picker, near the top of the settings list.
                     onOpenWallpaper = { startActivity(Intent(this, WallpaperActivity::class.java)) },
-                    onGlassesCheck = { startActivity(trackpadIntent().putExtra(TrackpadActivity.EXTRA_GLASSES_CHECK, true)) },
+                    onGlassesCheck = { startTrackpad(trackpadIntent().putExtra(TrackpadActivity.EXTRA_GLASSES_CHECK, true)) },
                 )
             }
         }
@@ -290,6 +320,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun openHome(connected: GlassesState.Connected, where: String): String? {
         val error = SpaceRouting.openOnGlasses(this, connected.display, where) ?: return null
+        // Unreleased: where the Space is presented, the answer says what it needs; the basic surface would only be in its way.
+        if (SpaceRouting.onlyPresents(this, connected.display.id)) return error
         val display = monitor.display(connected.display.id) ?: return error
         dismissPresentation()
         presentation = try {
@@ -299,6 +331,11 @@ class MainActivity : ComponentActivity() {
         }
         return getString(R.string.home_basic_surface_instead, error)
     }
+
+    /** Unreleased (Presentation mode): a mirrored display that still gets the Space, drawn from the phone. */
+    private fun presentsSpace(displayId: Int, surface: com.hayeco.flipspaces.core.spatial.GlassesSurface): Boolean =
+        surface == com.hayeco.flipspaces.core.spatial.GlassesSurface.SPACE &&
+            com.hayeco.flipspaces.platform.AppLauncher.presentsSpace(this, displayId, refused = false)
 
     private fun dismissPresentation() {
         presentation?.dismiss()

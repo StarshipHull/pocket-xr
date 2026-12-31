@@ -46,6 +46,7 @@ import com.hayeco.flipspaces.core.spatial.PhoneBack
 import com.hayeco.flipspaces.core.spatial.PhoneKeyRoute
 import com.hayeco.flipspaces.core.spatial.SearchEdit
 import com.hayeco.flipspaces.core.spatial.SpaceUnplug
+import com.hayeco.flipspaces.core.spatial.PresentedSpace
 import com.hayeco.flipspaces.hands.HandInputManager
 import com.hayeco.flipspaces.platform.AppLauncher
 import com.hayeco.flipspaces.platform.DesktopWindow
@@ -94,6 +95,26 @@ class SpaceActivity : Activity() {
 
     /** Opened on the glasses (any display but the phone's), so an unplug closes it. */
     val openedOffPhone: Boolean get() = SpaceUnplug.openedOffPhone(openedOn)
+
+    /**
+     * Unreleased: in Presentation mode ([PresentedSpace]) the glasses display the Space is drawn on from the phone,
+     * otherwise [PresentedSpace.NONE]. [openedOn] is that display too, so the glasses' own handling (unplug, 3D, warp,
+     * calibration) is as on the glasses, while everything that moves the Space's task ([taskOn]) is skipped.
+     */
+    private var presentedOn = PresentedSpace.NONE
+
+    /** Unreleased: opened on the phone's screen and drawn in a Presentation on the glasses. */
+    val presented: Boolean get() = presentedOn >= 0
+
+    /** Unreleased: the display whose tasks the Space holds and moves; none in Presentation mode. */
+    private val taskOn: Int get() = PresentedSpace.taskDisplay(openedOn, presentedOn)
+
+    /** Unreleased: the display the Space is drawn on, the glasses in Presentation mode (the activity is on the phone). */
+    private fun spaceDisplay(): Display? =
+        if (presented) presentation?.display ?: getSystemService(DisplayManager::class.java)?.getDisplay(presentedOn) else display
+
+    /** Unreleased: the display id the Space is drawn on ([runningOn]). */
+    val drawnOn: Int? get() = PresentedSpace.drawnOn(display?.displayId, presentedOn)
 
     /** Its own display's removal, seen before Android moves the Space to the phone (0.4.4). */
     private val displays = object : DisplayManager.DisplayListener {
@@ -177,15 +198,19 @@ class SpaceActivity : Activity() {
         opaqueWindow(window)
         renderer = SpaceRenderer(this)
         view = newGlView(this)
-        setContentView(view)
+        // Unreleased: Presentation mode, asked for by the intent (or kept by a re-created Space).
+        presentedOn = savedInstanceState?.getInt(KEY_PRESENTED_ON, PresentedSpace.NONE)?.takeIf { it >= 0 }
+            ?: intent?.getIntExtra(EXTRA_PRESENT_ON, PresentedSpace.NONE) ?: PresentedSpace.NONE
+        if (presented && !presentOnGlasses()) return
+        if (!presented) setContentView(view)
         hideBars()
         // 1.6.3 (Mike's Play fold test: Recent apps brought the Space's task to the phone, and Android re-created it there
         // because the glasses' colour mode differs; the new one took the phone for where it was opened and stayed): a
         // re-created Space keeps the display it was opened on, so closeIfMovedToPhone below still sees the move.
-        openedOn = savedInstanceState?.getInt(KEY_OPENED_ON, Display.INVALID_DISPLAY)?.takeIf { it != Display.INVALID_DISPLAY }
+        openedOn = if (presented) presentedOn else savedInstanceState?.getInt(KEY_OPENED_ON, Display.INVALID_DISPLAY)?.takeIf { it != Display.INVALID_DISPLAY }
             ?: display?.displayId ?: Display.INVALID_DISPLAY
         // 0.5.9: started by the plain display session: its checks report to the session.
-        sessionToken = PlainDisplaySession.claim(openedOn)
+        if (!presented) sessionToken = PlainDisplaySession.claim(openedOn)
         getSystemService(DisplayManager::class.java)?.registerDisplayListener(displays, Handler(Looper.getMainLooper()))
         reportDisplaySize()
         loadApps()
@@ -197,12 +222,54 @@ class SpaceActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { backInSpace("callback") }
         }
-        closeIfMovedToPhone()
+        if (!closeIfMovedToPhone()) onGlassesDisplay(com.hayeco.flipspaces.GlassesAutoOpen.glassesDisplayId(), "started again there")
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_OPENED_ON, openedOn)
+        outState.putInt(KEY_PRESENTED_ON, presentedOn)
+    }
+
+    /**
+     * Unreleased (Presentation mode, [PresentedSpace]): the GL view goes into a Presentation on the glasses, and the
+     * phone's screen shows a short note under the trackpad, which is started over it in this task. Returns false, with
+     * the Space finished, when the glasses display is gone or refuses the Presentation. onCreate only.
+     */
+    private fun presentOnGlasses(): Boolean {
+        val d = getSystemService(DisplayManager::class.java)?.getDisplay(presentedOn)
+        val p = d?.let { SpacePresentation(this, it, View(this).apply { setBackgroundColor(Color.BLACK) }) }
+        val shown = p?.let { runCatching { it.show() } }
+        if (p == null || shown?.isFailure != false) {
+            val e = shown?.exceptionOrNull()
+            Log.w(MODE_TAG, "Presentation mode: no Presentation on display $presentedOn (" + (if (d == null) "it is gone" else "${e?.javaClass?.simpleName}: ${e?.message}; flags ${DisplayFlags.describe(d.flags)}") + "); the Space closes")
+            runCatching { p?.dismiss() }
+            presentedOn = PresentedSpace.NONE
+            finish()
+            return false
+        }
+        presentation = p
+        p.showSpace(view)
+        setContentView(PresentedPhoneScreen(this, ::openTrackpad) { finish() })
+        Log.i(MODE_TAG, "Presentation mode: the Space is drawn in a Presentation on display $presentedOn (${d.mode.physicalWidth}x${d.mode.physicalHeight}@%.0f); its activity is on the phone's display ${display?.displayId}".format(d.mode.refreshRate))
+        main.post { openTrackpad() }
+        return true
+    }
+
+    /**
+     * Unreleased (Presentation mode): the trackpad over the Space on the phone, in the Space's own task and see-through
+     * ([com.hayeco.flipspaces.PresentedTrackpadActivity]), so Android keeps the Space started and its Presentation on
+     * the glasses. A trackpad already in the task comes to the front instead.
+     */
+    fun openTrackpad() {
+        if (!presented || isFinishing || isDestroyed) return
+        if (com.hayeco.flipspaces.AppExit.exited) return
+        val intent = Intent(this, com.hayeco.flipspaces.PresentedTrackpadActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            .putExtra(com.hayeco.flipspaces.TrackpadActivity.EXTRA_AUTO, true)
+        runCatching { startActivity(intent) }
+            .onSuccess { Log.i(MODE_TAG, "Presentation mode: trackpad opened over the Space on the phone") }
+            .onFailure { Log.w(MODE_TAG, "Presentation mode: the trackpad would not open over the Space: ${it.message}") }
     }
 
     private fun newGlView(context: android.content.Context): GLSurfaceView = GLSurfaceView(context).apply {
@@ -226,11 +293,50 @@ class SpaceActivity : Activity() {
             override fun surfaceChanged(h: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
                 voteFrameRate(h.surface, "surface ${width}x$height")
                 windowSurfaceChanged(width, height)
+                // The surface twice as wide has come or gone, so the display's size as the Space counts it changes with it.
+                if (width != surfaceWidth) {
+                    surfaceWidth = width
+                    reportDisplaySize()
+                }
             }
             override fun surfaceDestroyed(h: android.view.SurfaceHolder) = Unit
         })
         // A Bluetooth or USB mouse moves the Space's own pointer, captured while this window has focus (MouseRoute).
         com.hayeco.flipspaces.pointer.MouseRoute.attach(this)
+    }
+
+    /** Unreleased: the Space's surface as last reported, and the view whose surface is twice as wide ([fitHalf]). */
+    private var surfaceWidth = 0
+    private var wideView: GLSurfaceView? = null
+    private var wideSize: Pair<Int, Int>? = null
+
+    /**
+     * Unreleased (XBX A01+, [com.hayeco.flipspaces.core.spatial.XbxDisplayMode]): in their 3D the display stays 1920 x 1080
+     * and each half of it is one eye. The Space then draws on a surface twice that width, as on the other glasses' 3840 x
+     * 1080, and Android squeezes it into the display. [width] by [height] is the display. Returns the width the Space
+     * counts with, which follows once the wide surface is there.
+     */
+    private fun fitHalf(width: Int, height: Int): Int {
+        if (!::view.isInitialized) return width
+        val half = renderer.currentViewPlan?.half == true
+        val wide = width * 2 to height
+        if (half && (wideView !== view || wideSize != wide)) {
+            wideView = view
+            wideSize = wide
+            view.holder.setFixedSize(wide.first, wide.second)
+            Log.i(MODE_TAG, "half side by side: the Space draws on a ${wide.first}x${wide.second} surface, shown on the ${width}x$height display")
+        } else if (!half && wideView != null) {
+            if (wideView === view) view.holder.setSizeFromLayout()
+            wideView = null
+            wideSize = null
+            Log.i(MODE_TAG, "half side by side ended: the Space's surface is the display's size again")
+        }
+        return if (half && surfaceWidth == wide.first) wide.first else width
+    }
+
+    /** Unreleased: the XBX glasses went into or out of their 3D ([XbxStereo]). UI thread. */
+    fun glassesStereoChanged() {
+        if (!isFinishing && !isDestroyed) askForStereoMode()
     }
 
     private var lastVote: String? = null
@@ -270,7 +376,7 @@ class SpaceActivity : Activity() {
 
     /** 0.5.10: [surface] at the glasses' current refresh rate, every frame shown ([FrameRateVote]). */
     private fun voteFrameRate(surface: android.view.Surface, why: String) {
-        val d = display ?: return
+        val d = spaceDisplay() ?: return
         val hz = com.hayeco.flipspaces.core.spatial.FrameRateVote.rateFor(d.mode.refreshRate)
         renderer.setRefreshRate(d.mode.refreshRate)
         glassesPeriodNs = (1e9 / hz).toLong()
@@ -342,7 +448,7 @@ class SpaceActivity : Activity() {
      * still freeform (the desktop shell's caption and taskbar) moves the Space into a Presentation.
      */
     private fun checkSurface(why: String) {
-        if (isFinishing || isDestroyed || presentation != null) return
+        if (isFinishing || isDestroyed || presentation != null || presented) return
         // Bridge test 6 (Crr66's VITURE Luma XR, 2 Dec 2026: "In 3D netflix still starts a black screen with white circle
         // cursor"): the 2D switch gave the glasses a new display while Netflix opened, and the Space, still starting
         // there, opened a Presentation, which covers its whole display and so Netflix too. Not while the protected app
@@ -445,6 +551,11 @@ class SpaceActivity : Activity() {
      */
     fun leavePresentation(why: String) {
         val p = presentation ?: return
+        // Unreleased: in Presentation mode the Space has no window on the glasses to go back to.
+        if (presented) {
+            Log.i(MODE_TAG, "the Space stays in its Presentation on display $openedOn ($why): Presentation mode, its own window is on the phone")
+            return
+        }
         // Off the Presentation first, so its GL thread has ended before the window's starts.
         p.showSpace(View(this).apply { setBackgroundColor(Color.BLACK) })
         val fresh = newGlView(this)
@@ -530,7 +641,8 @@ class SpaceActivity : Activity() {
         SpaceSession.closeProtected = ::closeProtectedApp
         com.hayeco.flipspaces.pointer.MouseRoute.release(view)
         Log.i(MODE_TAG, "$label full screen: the mouse is not captured by the Space meanwhile, so DeX's own arrow can click in it")
-        PanelHost.lowerSpace(openedOn, "$label full screen")
+        // Unreleased: in Presentation mode the Space's task is on the phone: nothing to lower on the glasses.
+        if (!presented) PanelHost.lowerSpace(openedOn, "$label full screen")
         main.removeCallbacks(protectedCheck)
         // 1.6.33 (Crr66, 1.6.31: Netflix "starting still show the small white bar"): DeX's title bar stays on the app's
         // freeform window until a check makes its task full screen, and the first came 2 s after the start (2.2 to 4.2 s
@@ -594,6 +706,7 @@ class SpaceActivity : Activity() {
         Log.i(MODE_TAG, "${app.label} protects its video and the glasses show 3D side by side, which would put a different half of it in each eye: the glasses are asked for 2D first, and it opens once they show it ($why)")
         GlassesDisplayControl.userWantsStereo("${app.label} opens in 2D")
         GlassesBridgeStereo.userAsked()
+        XbxStereo.userAsked()
         askForStereoMode()
         // If the glasses never switch, it opens anyway after the wait, on whichever Space is up then.
         main.postDelayed({ alive()?.recheckFlat() }, com.hayeco.flipspaces.core.spatial.ProtectedFlat.WAIT_MS + 200)
@@ -610,6 +723,7 @@ class SpaceActivity : Activity() {
             Log.i(MODE_TAG, "${p.app.label} is no longer over the Space: the 2D held for it is let go")
             GlassesDisplayControl.userWantsStereo("${p.app.label} is gone: back to the view")
             GlassesBridgeStereo.userAsked()
+            XbxStereo.userAsked()
             return null
         }
         return p
@@ -622,6 +736,7 @@ class SpaceActivity : Activity() {
         Log.i(MODE_TAG, "$why: the 2D held for ${p.app.label} is let go, and the view's ${SpaceStore(this).view.label} is asked for again")
         GlassesDisplayControl.userWantsStereo("$why: back to the view")
         GlassesBridgeStereo.userAsked()
+        XbxStereo.userAsked()
         askForStereoMode()
     }
 
@@ -705,7 +820,7 @@ class SpaceActivity : Activity() {
         // Space never drew again. It draws again now, whatever is left of the app.
         dexPointerBack(what)
         Log.i(MODE_TAG, if (behind) "$what: the Space is held in front again, and $pkg is left open behind it" else "$pkg has no task left on display $openedOn: the Space is held in front again")
-        PanelHost.holdSpace(openedOn, true, what) { reply ->
+        if (!presented) PanelHost.holdSpace(openedOn, true, what) { reply ->
             main.post { if (!isFinishing) Log.i(MODE_TAG, "the Space back in front after $pkg: $reply") }
         }
         // 1.6.29 (Crr66: swiping Netflix away brought the white bar back over the Space): it left its
@@ -775,6 +890,7 @@ class SpaceActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        onGlassesDisplay(com.hayeco.flipspaces.GlassesAutoOpen.glassesDisplayId(), "resumed")
         fillDisplay()
         if (com.hayeco.flipspaces.pcvr.AlvrBridge.available) pcVrStatus.start()
     }
@@ -786,6 +902,7 @@ class SpaceActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (closeIfMovedToPhone()) return
+        onGlassesDisplay(com.hayeco.flipspaces.GlassesAutoOpen.glassesDisplayId(), "its configuration changed")
         reportDisplaySize()
         // 0.5.1: turned freeform after the first onResume (the desktop shell's transition): ask
         // for full screen again, so the log says what the system answers.
@@ -818,7 +935,7 @@ class SpaceActivity : Activity() {
     fun bringForward(why: String) {
         Log.i(MODE_TAG, "the Space is already up on display $openedOn ($why): brought to the front, not started again")
         maximizeRequested = false
-        if (PanelHost.ready && SpaceUnplug.holdOnOpen(openedOn)) {
+        if (PanelHost.ready && SpaceUnplug.holdOnOpen(taskOn)) {
             // 1.6.63 (Matas: the Spatial windows button brought the Space over Chrome full screen, which stayed noted
             // over it): its task is moved in front of the app, so the app is behind it now.
             spaceOverProtected("the Space was brought to the front ($why)")
@@ -838,12 +955,37 @@ class SpaceActivity : Activity() {
      * (0.4.3). A Space opened on the phone's own display stays.
      */
     private fun closeIfMovedToPhone(): Boolean {
+        // Unreleased: in Presentation mode the Space is on the phone's screen by design.
+        if (presented) return false
         val now = display?.displayId ?: return false
         if (isFinishing || !SpaceUnplug.closeOnMove(openedOn, now)) return false
         closeForUnplug("moved from display $openedOn to the phone's screen")
         // 1.6.3: the glasses may still be there (Recent apps moved it, not an unplug): open the Space on them again.
         com.hayeco.flipspaces.GlassesAutoOpen.slipped(openedOn)
         return true
+    }
+
+    /**
+     * Unreleased (Mike's Flip 7 and Aura, 13 Dec 2026): a Space that shows on the glasses' display [glassesId] but was
+     * opened on another one (started on the phone, then brought to the front on the glasses, or moved there after a
+     * replug) takes their display as where it was opened ([SpaceUnplug.adoptGlasses]). Before, it kept the phone, so it
+     * drew one 2D picture, never asked the glasses for 3D, and stayed open on the phone's terms. Now it does what a Space
+     * opened there does: asks for its view (3D side by side when chosen), its frame rate and its task hold. Main thread.
+     */
+    internal fun onGlassesDisplay(glassesId: Int?, why: String) {
+        if (isFinishing || isDestroyed) return
+        val now = display?.displayId
+        if (!SpaceUnplug.adoptGlasses(openedOn, now, glassesId) || now == null) return
+        Log.i(
+            MODE_TAG,
+            "the Space is up on the glasses' display $now but was opened on display $openedOn ($why): " +
+                "taken as opened on display $now, so it asks the glasses for its view and closes when they go",
+        )
+        openedOn = now
+        reportDisplaySize()
+        if (::view.isInitialized) view.holder.surface?.takeIf { it.isValid }?.let { voteFrameRate(it, "the Space taken as on the glasses") }
+        askForStereoMode()
+        if (PanelHost.ready) holdOnGlasses()
     }
 
     /**
@@ -876,19 +1018,82 @@ class SpaceActivity : Activity() {
     /** "Open Space" tapped again while the Space is open: maximize it again on resume. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Unreleased: a display plugged in while the Space was on the phone's screen (brought back by Android after an
+        // update, for one). The Space is single task, so the plug-in check's start for a Presentation came here instead
+        // of opening a new one, and the display kept mirroring: it is made again, presented.
+        val presentOn = intent.getIntExtra(EXTRA_PRESENT_ON, PresentedSpace.NONE)
+        if (presentOn >= 0 && presentOn != presentedOn && display?.displayId in com.hayeco.flipspaces.CoverTrackpad.phoneScreenIds()) {
+            Log.i(MODE_TAG, "the Space on the phone's screen (${if (presented) "presented on $presentedOn" else "not presented"}) is made again, presented on display $presentOn")
+            setIntent(intent)
+            presentedOn = presentOn
+            recreate()
+            return
+        }
+        // Unreleased: opened again in Presentation mode (the plug-in check, Open Space): the trackpad comes to the front.
+        if (presented) main.post { openTrackpad() }
         maximizeRequested = false
         takeTestCardExtra(intent)
         takeEdgeFadeExtra(intent)
         if (forcePresentation) main.post { checkSurface("asked for by a debug command") }
     }
 
+    /** Unreleased: between Android's start and stop of this activity. */
+    private var started = false
+
+    /** Unreleased: the Space draws and tracks the head ([startSpace], [stopSpace]). */
+    private var spaceRuns = false
+
+    /** Unreleased: the Space draws now, so it needs the shell helper even with the phone locked. */
+    val running: Boolean get() = spaceRuns
+
+    /** Unreleased: a presented Space with another app over it on the phone stops and starts with the phone's screen. */
+    private val screenWatch = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) =
+            syncSpace(if (intent.action == Intent.ACTION_SCREEN_ON) "the phone's screen came on" else "the phone's screen went off")
+    }
+    private var watchingScreen = false
+
+    private fun watchScreen(on: Boolean) {
+        if (on == watchingScreen) return
+        watchingScreen = on
+        if (on) {
+            val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+            androidx.core.content.ContextCompat.registerReceiver(this, screenWatch, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        } else {
+            runCatching { unregisterReceiver(screenWatch) }
+        }
+    }
+
+    /** Starts or stops the Space as [PresentedSpace.runs] says. Main thread. */
+    private fun syncSpace(why: String) {
+        val runs = PresentedSpace.runs(
+            started = started,
+            presented = presented && presentation != null && protectedOver == null,
+            screenOn = getSystemService(PowerManager::class.java)?.isInteractive != false,
+            glassesThere = getSystemService(DisplayManager::class.java)?.getDisplay(presentedOn) != null,
+            keptAwake = com.hayeco.flipspaces.GlassesReadyService.inForeground,
+            closing = isFinishing || isDestroyed || com.hayeco.flipspaces.AppExit.exited,
+        )
+        if (presented) Log.i(MODE_TAG, "Presentation mode: $why; the Space ${if (runs) (if (started) "runs" else "keeps running on the glasses behind the phone's app") else "stops and the glasses go back to the phone's picture"}")
+        if (runs == spaceRuns) return
+        if (runs) startSpace() else stopSpace()
+    }
+
     override fun onStart() {
         super.onStart()
         current = java.lang.ref.WeakReference(this)
+        started = true
+        if (presented) watchScreen(true)
+        syncSpace("started on the phone")
+    }
+
+    private fun startSpace() {
+        spaceRuns = true
+        com.hayeco.flipspaces.platform.helper.HelperAutoStart.spaceStarted()
         presentation?.let { runCatching { it.show() } }
         view.onResume()
         // 0.5.13: the display delay saved for these glasses (EDID name and product id).
-        display?.takeIf { openedOffPhone }?.let { d ->
+        spaceDisplay()?.takeIf { openedOffPhone }?.let { d ->
             val store = SpaceStore(this)
             store.useCalibrationFor(SpaceStore.glassesId(d))?.let { Log.i(MODE_TAG, it) }
             renderer.setGlasses(store.glasses)
@@ -929,12 +1134,14 @@ class SpaceActivity : Activity() {
         SpaceSession.active = true
         // 0.5.54: a Space on the glasses with "Glasses set the frame clock (test)" on: the glasses are the pacesetter.
         if (openedOffPhone) GlassesPacesetter.spaceStarted(this, openedOn)
+        // Unreleased (a vivo tester, "the phone locks during use"): a lock and Android's reason for it go in the log.
+        if (openedOffPhone) PhoneLockLog.spaceStarted(this, openedOn)
         getSystemService(PowerManager::class.java)?.let {
             renderer.setThermalStatus(it.currentThermalStatus)
             it.addThermalStatusListener(mainExecutor, thermal)
         }
         // 0.5.18: watched for 3 s for DeX's launcher coming over it.
-        if (openedOffPhone && !coverRestart) coverWatch.started(SystemClock.uptimeMillis())
+        if (openedOffPhone && !presented && !coverRestart) coverWatch.started(SystemClock.uptimeMillis())
         coverRestart = false
     }
 
@@ -987,7 +1194,7 @@ class SpaceActivity : Activity() {
      */
     private fun covered(how: String) {
         // One hold at a time.
-        if (!openedOffPhone || isFinishing || coverRestart) return
+        if (!openedOffPhone || presented || isFinishing || coverRestart) return
         // Bridge test 5 (Crr66's VITURE Luma XR, 2 Dec 2026: Netflix in 3D showed for half a second, then black): the
         // switch to 2D gave the glasses a new display, Netflix opened 0.3 s after the Space started on it, and this watch
         // took Netflix for DeX's launcher and held the Space over it; Netflix closed and the Space was left empty. A stop
@@ -1025,6 +1232,14 @@ class SpaceActivity : Activity() {
     }
 
     override fun onStop() {
+        started = false
+        syncSpace("something else is in front on the phone")
+        super.onStop()
+    }
+
+    private fun stopSpace() {
+        spaceRuns = false
+        PhoneLockLog.spaceStopped()
         // 0.5.18: stopped by something coming over it (vc38: wm_stop_activity 0.5 s after the start).
         covered("was stopped")
         PanelHost.onReady -= holdOnGlasses
@@ -1051,7 +1266,6 @@ class SpaceActivity : Activity() {
         vsync?.stop()
         vsync = null
         view.onPause()
-        super.onStop()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1064,16 +1278,18 @@ class SpaceActivity : Activity() {
 
     /** Full screen on the glasses or DeX display: maximize a freeform window and hide the bars. */
     private fun fillDisplay() {
-        DesktopWindow.fill(this, immersive = true, maximize = !maximizeRequested)
+        DesktopWindow.fill(this, immersive = true, maximize = !maximizeRequested && !presented)
         maximizeRequested = true
         reportDisplaySize()
     }
 
     /** Hand positions arrive in display pixels; the renderer maps them onto its surface. */
     private fun reportDisplaySize() {
-        val bounds = windowManager.maximumWindowMetrics.bounds
-        renderer.setDisplaySize(bounds.width(), bounds.height())
-        display?.let { renderer.setDisplayId(it.displayId) }
+        // Unreleased: in Presentation mode the glasses' size, not the phone window's.
+        val shown = presentation?.takeIf { presented }
+        val bounds = shown?.window?.windowManager?.maximumWindowMetrics?.bounds ?: windowManager.maximumWindowMetrics.bounds
+        renderer.setDisplaySize(fitHalf(bounds.width(), bounds.height()), bounds.height())
+        spaceDisplay()?.let { renderer.setDisplayId(it.displayId) }
     }
 
     /**
@@ -1083,7 +1299,7 @@ class SpaceActivity : Activity() {
      * (it may have restarted); a Space already held stays as it is.
      */
     private val holdOnGlasses: () -> Unit = {
-        if (SpaceUnplug.holdOnOpen(openedOn)) {
+        if (SpaceUnplug.holdOnOpen(taskOn)) {
             guardedHold("the Space is on the glasses") { reply ->
                 // 0.5.1: give the shell's transition a moment, then see whether the window is full screen.
                 main.postDelayed({
@@ -1432,7 +1648,9 @@ class SpaceActivity : Activity() {
      * log says whether the Aura offers it over USB-C at all.
      */
     private fun askForStereoMode() {
-        val d = display ?: return
+        val d = spaceDisplay() ?: return
+        // Unreleased: in Presentation mode the glasses' mode is asked for by the Presentation's window.
+        val modeWindow = if (presented) presentation?.window ?: return else window
         if (!openedOffPhone) return
         val modes = d.supportedModes.toList()
         if (loggedModes != d.displayId) {
@@ -1464,7 +1682,7 @@ class SpaceActivity : Activity() {
                 Log.i(MODE_TAG, "view switched to ${next.label} (the glasses' own 3D switch: Pocket XR did not ask for it; modes ${triples.joinToString { "${it.first}x${it.second}" }}); remembered for the next plug-in")
             }
         }
-        val attrs = window.attributes
+        val attrs = modeWindow.attributes
         val currentIndex = modes.indexOfFirst { it.modeId == d.mode.modeId }
         // 0.5.14: side by side 3D at 3840x1080@60 unless 2D is chosen (1920x1080@120), only
         // from the modes Android offers; nothing is sent to the glasses. 0.5.12: the
@@ -1472,9 +1690,11 @@ class SpaceActivity : Activity() {
         // 1.2.8 (Discussion #24): what these glasses' wide mode is, and whether only their own menu switches them to 3D.
         val plan = com.hayeco.flipspaces.core.spatial.ViewModeChoice.plan(
             com.hayeco.flipspaces.core.spatial.ProtectedFlat.view(store.view, flat != null), triples, fastestAllowed = store.fastestRefresh && !thermalHot,
-            wide = wideKind(store), glassesMenuOnly = glassesMenuOnly(store),
+            wide = wideKind(store), glassesMenuOnly = glassesMenuOnly(store), halfSideBySide = XbxStereo.half,
         )
+        val wasHalf = renderer.currentViewPlan?.half == true
         renderer.setViewPlan(plan)
+        if (plan.half != wasHalf) reportDisplaySize()
         // 1.6.42: the waiting protected app opens once the glasses show 2D (or the wait is over).
         flat?.takeIf { it.launchedMs == null }?.let { p ->
             val now = SystemClock.elapsedRealtime()
@@ -1495,6 +1715,11 @@ class SpaceActivity : Activity() {
             if (ask != null && store.autoGlassesView) {
                 GlassesBridgeStereo.request(this, ask, "the Space's view is ${plan.wanted.label}, the glasses show ${if (ask) "2D" else "3D"}") { why -> renderer.say(why, DEPTH_NOTICE_MS) }
             }
+        } else if (store.model.isXreal && XbxStereo.connected(this)) {
+            // Unreleased: the XBX glasses have no control link; they are switched over USB, on the user's own press only.
+            if (plan.needsGlasses != null && store.autoGlassesView) {
+                XbxStereo.request(this, plan.wanted == com.hayeco.flipspaces.core.spatial.GlassesView.SBS_3D) { why -> renderer.say(getString(com.hayeco.flipspaces.R.string.pad_air_switch_failed, why), DEPTH_NOTICE_MS) }
+            }
         } else if (plan.needsGlasses != null && store.autoGlassesView) {
             // XREAL's over their control link.
             GlassesDisplayControl.requestStereo(this, plan.wanted == com.hayeco.flipspaces.core.spatial.GlassesView.SBS_3D)
@@ -1511,7 +1736,7 @@ class SpaceActivity : Activity() {
             loggedView = plan.line
             Log.i(MODE_TAG, plan.line + if (wanted != 0) "; asking for mode id $wanted" else "; no display mode asked for")
         }
-        if (attrs.preferredDisplayModeId != wanted) window.attributes = attrs.apply { preferredDisplayModeId = wanted }
+        if (attrs.preferredDisplayModeId != wanted) modeWindow.attributes = attrs.apply { preferredDisplayModeId = wanted }
     }
 
     private var loggedView: String? = null
@@ -1534,7 +1759,7 @@ class SpaceActivity : Activity() {
         val modes = display?.supportedModes.orEmpty().map { Triple(it.physicalWidth, it.physicalHeight, it.refreshRate) }
         val press = com.hayeco.flipspaces.core.spatial.DepthPress.decide(
             store.view, com.hayeco.flipspaces.core.spatial.StereoLayout.pickSbsMode(modes) != null, wideKind(store),
-            GlassesDisplayControl.linkOpen || bridgeStereo(store),
+            GlassesDisplayControl.linkOpen || bridgeStereo(store) || XbxStereo.connected(this),
             glassesMenuOnly = glassesMenuOnly(store),
             // 1.6.73: VITURE glasses are switched from here only through the Pocket XR Glasses Bridge, so the notice says so.
             bridgeWouldSwitch = store.model == com.hayeco.flipspaces.core.spatial.GlassesModel.VITURE,
@@ -1560,6 +1785,7 @@ class SpaceActivity : Activity() {
         // sent): the press is the user's own ask, so the once-a-plug-in guard, meant for the automatic ask, must not hold it.
         if (next == com.hayeco.flipspaces.core.spatial.GlassesView.SBS_3D) GlassesDisplayControl.userWantsStereo()
         GlassesBridgeStereo.userAsked()
+        XbxStereo.userAsked()
         askForStereoMode()
     }
 
@@ -1575,6 +1801,7 @@ class SpaceActivity : Activity() {
         }
         GlassesDisplayControl.userWantsStereo()
         GlassesBridgeStereo.userAsked()
+        XbxStereo.userAsked()
         askForStereoMode()
     }
 
@@ -1585,7 +1812,7 @@ class SpaceActivity : Activity() {
 
     /** Once per glasses display: what Android says of it, for the log. */
     private fun logDisplay() {
-        val d = display ?: return
+        val d = spaceDisplay() ?: return
         if (!openedOffPhone || loggedDisplay == d.displayId) return
         loggedDisplay = d.displayId
         Log.i(
@@ -1659,6 +1886,9 @@ class SpaceActivity : Activity() {
     }
 
     override fun onDestroy() {
+        // Unreleased: a presented Space still running behind another app got no stop of its own.
+        watchScreen(false)
+        if (spaceRuns) stopSpace()
         main.removeCallbacks(protectedCheck)
         protectedOver = null
         SpaceSession.protectedOver = null
@@ -1687,9 +1917,10 @@ class SpaceActivity : Activity() {
         if (isFinishing) {
             // Closed with the glasses still there: no empty root task is left on them.
             val stillThere = getSystemService(DisplayManager::class.java)?.getDisplay(openedOn) != null
-            if (SpaceUnplug.releaseOnClose(openedOn, stillThere)) {
+            if (stillThere) XbxStereo.spaceClosed()
+            if (SpaceUnplug.releaseOnClose(taskOn, stillThere)) {
                 PanelHost.holdSpace(openedOn, false, "the Space closed")
-            } else if (SpaceUnplug.sweepPhoneOnClose(openedOn, stillThere)) {
+            } else if (SpaceUnplug.sweepPhoneOnClose(taskOn, stillThere)) {
                 // 0.5.21: unplugged, the held task went to the phone's display; it is swept there.
                 PanelHost.holdSpace(openedOn, false, "the Space closed after the glasses went")
             }
@@ -1820,6 +2051,10 @@ class SpaceActivity : Activity() {
     companion object {
         /** 1.6.3: the display the Space was opened on, kept across a re-creation (onSaveInstanceState). */
         private const val KEY_OPENED_ON = "opened_on"
+        private const val KEY_PRESENTED_ON = "presented_on"
+
+        /** Unreleased: Presentation mode ([PresentedSpace]): the glasses display to draw the Space on from the phone. */
+        const val EXTRA_PRESENT_ON = "com.hayeco.flipspaces.extra.PRESENT_ON"
 
         private const val MODE_TAG = "FlipSpaces/Mode"
 
@@ -1922,13 +2157,16 @@ class SpaceActivity : Activity() {
 
         /** The Space if it is alive on [displayId]: app launches there become panels. */
         fun runningOn(displayId: Int): SpaceActivity? =
-            current?.get()?.takeIf { !it.isFinishing && !it.isDestroyed && it.display?.displayId == displayId }
+            current?.get()?.takeIf { !it.isFinishing && !it.isDestroyed && it.drawnOn == displayId }
 
         /** The Space if it is alive on any display (0.4.3: after an unplug, Android may have moved it to the phone). */
         fun alive(): SpaceActivity? = current?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
 
-        /** The Space an OpenXR game can draw over: one that is open on the glasses, not on the phone. */
-        fun forGame(): SpaceActivity? = alive()?.takeIf { (it.display?.displayId ?: Display.DEFAULT_DISPLAY) != Display.DEFAULT_DISPLAY }
+        /**
+         * The Space an OpenXR game can draw over: one that is open on the glasses, not on the phone. Unreleased: not a
+         * presented one yet, as the game's layer is placed by the Space's own display, which is the phone's then.
+         */
+        fun forGame(): SpaceActivity? = alive()?.takeIf { !it.presented && (it.display?.displayId ?: Display.DEFAULT_DISPLAY) != Display.DEFAULT_DISPLAY }
     }
 }
 

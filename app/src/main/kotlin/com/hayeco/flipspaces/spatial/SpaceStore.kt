@@ -52,6 +52,16 @@ class SpaceStore(context: Context) {
         return usbProduct
     }
 
+    /**
+     * Unreleased (XBX A01+ on a Beam Pro, 18 Dec 2026): whether the glasses' axis layout is known, so the gravity check
+     * only ever brings it back ([com.hayeco.flipspaces.core.spatial.GravityAxes]). A tested model's is; so is the XBX A01's
+     * and A01+'s, which share the AIR model: worn upright, the A01+'s raw accelerometer read 0.00, 0.00, 1.00 g, the Air's
+     * own layout, steady across reconnects. Before this, two Space starts read gravity on another axis (why is not known) and
+     * the check saved "y down, z front" and then "y front, z up" for them.
+     */
+    val layoutKnown: Boolean
+        get() = model.layoutKnown || xrealUsbProduct()?.let(com.hayeco.flipspaces.core.spatial.AirMcuHeartbeat::required) == true
+
     /** 0.5.91: the Aura keeps its keys from 0.5.26; every other model has its own screen sizes. */
     private fun screenKey(sbs: Boolean): String = perModel(if (sbs) KEY_SCREEN_3D else KEY_SCREEN_2D)
 
@@ -106,6 +116,7 @@ class SpaceStore(context: Context) {
         e.remove(KEY_VIEW).remove(KEY_IPD).remove(KEY_HANDS_STEER).remove(KEY_PLAIN_DISPLAY)
             .remove(KEY_SEE_THROUGH).remove(KEY_DEX_FULL_SCREEN).remove(KEY_WINDOW_GLOW)
             .remove(KEY_WINDOW_GLOW_COLOR).remove(KEY_READABILITY)
+            .remove(KEY_AI_3D).remove(KEY_AI_3D_APPS).remove(KEY_AI_3D_STRENGTH).remove(KEY_AI_3D_PROCESSOR)
             .remove(KEY_WALLPAPER).remove(KEY_WALLPAPER_BRIGHTNESS).remove(KEY_WALLPAPER_PICTURE_DEG).remove(KEY_WALLPAPER_TURN_DEG)
             .remove(KEY_WALLPAPER_MOTION).remove(KEY_WALLPAPER_DARKEN).remove("wallpaper_brightness").apply()
     }
@@ -125,7 +136,7 @@ class SpaceStore(context: Context) {
     var axisMap: AxisMap
         get() {
             // 1.6.20: a layout the gravity check picked for a tested model is not used: its own is known ([GravityAxes]).
-            if (model.layoutKnown && prefs.contains(perModel(KEY_AXES_GRAVITY))) return defaultAxes()
+            if (layoutKnown && prefs.contains(perModel(KEY_AXES_GRAVITY))) return defaultAxes()
             return prefs.getString(perModel(KEY_AXES), null)?.let { name -> AxisMap.entries.firstOrNull { it.name == name } } ?: defaultAxes()
         }
         set(value) = prefs.edit().putString(perModel(KEY_AXES), value.name).remove(perModel(KEY_AXES_GRAVITY)).apply()
@@ -149,7 +160,7 @@ class SpaceStore(context: Context) {
         val pick = prefs.getString(perModel(KEY_AXES), null)?.let { name -> AxisMap.entries.firstOrNull { it.name == name } }
         val own = defaultAxes()
         // 1.6.25: an untested model's pick too, when it only agrees with the model's own layout on which way is up
-        if (!model.layoutKnown && (pick == null || pick == own || !com.hayeco.flipspaces.core.spatial.GravityAxes.sameUp(pick, own))) return null
+        if (!layoutKnown && (pick == null || pick == own || !com.hayeco.flipspaces.core.spatial.GravityAxes.sameUp(pick, own))) return null
         fun back(v: com.hayeco.flipspaces.core.spatial.Vec3?) = com.hayeco.flipspaces.core.spatial.GravityAxes.carryBack(v, pick, own)
         val static = staticGyroBias
         val worn = wornGyroBias
@@ -208,7 +219,7 @@ class SpaceStore(context: Context) {
     fun axesFrom(): String {
         val gravity = prefs.getString(perModel(KEY_AXES_GRAVITY), null)
         return when {
-            gravity != null && model.layoutKnown -> "the ${model.label}'s default, known; an older gravity check's pick is not used: $gravity"
+            gravity != null && layoutKnown -> "the ${model.label}'s default, known; an older gravity check's pick is not used: $gravity"
             gravity != null -> "set by the gravity check: $gravity"
             prefs.contains(perModel(KEY_AXES)) -> "picked on the head tracking screen; the ${model.label}'s default is ${defaultAxes().label}"
             else -> "the ${model.label}'s default"
@@ -236,6 +247,20 @@ class SpaceStore(context: Context) {
     private fun perModel(key: String): String {
         val m = model
         return if (m == com.hayeco.flipspaces.core.spatial.GlassesModel.AURA) key else key + "_" + m.key
+    }
+
+    /**
+     * Unreleased (Vladyslav: VITURE Pro XR 35CA:101D and Luma Ultra 35CA:1104 shared one "_viture"
+     * calibration, so calibrating one loaded its gyro bias and mount tilt onto the other and hid
+     * the lay-flat calibration prompt): per USB product ID on VITURE glasses when known, else [perModel].
+     */
+    private fun perCalibration(key: String): String {
+        val m = model
+        if (m == com.hayeco.flipspaces.core.spatial.GlassesModel.VITURE) {
+            val pid = vitureProduct
+            if (pid != null) return "%s_%s_%04x".format(java.util.Locale.ROOT, key, m.key, pid)
+        }
+        return perModel(key)
     }
 
     /**
@@ -310,6 +335,29 @@ class SpaceStore(context: Context) {
         get() = prefs.getBoolean(KEY_READABILITY, false)
         set(value) = prefs.edit().putBoolean(KEY_READABILITY, value).apply()
 
+    /** AI 3D, experimental ([com.hayeco.flipspaces.core.spatial.Ai3d]): off unless switched on, and only in builds with its model. */
+    var ai3d: Boolean
+        get() = prefs.getBoolean(KEY_AI_3D, false)
+        set(value) {
+            // Changed for every window, so what single windows were set to is over.
+            if (value != ai3d) prefs.edit().putBoolean(KEY_AI_3D, value).remove(KEY_AI_3D_APPS).apply()
+        }
+
+    /** The apps with AI 3D set on their own window ([com.hayeco.flipspaces.core.spatial.Ai3dApps]). */
+    var ai3dApps: String?
+        get() = prefs.getString(KEY_AI_3D_APPS, null)
+        set(value) = prefs.edit().putString(KEY_AI_3D_APPS, value).apply()
+
+    /** AI 3D's depth, a step of [com.hayeco.flipspaces.core.spatial.Ai3d.strength]. */
+    var ai3dStrength: Int
+        get() = com.hayeco.flipspaces.core.spatial.Ai3d.clampStrength(prefs.getInt(KEY_AI_3D_STRENGTH, com.hayeco.flipspaces.core.spatial.Ai3d.DEFAULT_STRENGTH))
+        set(value) = prefs.edit().putInt(KEY_AI_3D_STRENGTH, com.hayeco.flipspaces.core.spatial.Ai3d.clampStrength(value)).apply()
+
+    /** AI 3D's model on the phone's processor, the default: it starts at once and lost no more frames than the graphics chip (Flip 7). */
+    var ai3dProcessor: Boolean
+        get() = prefs.getBoolean(KEY_AI_3D_PROCESSOR, true)
+        set(value) = prefs.edit().putBoolean(KEY_AI_3D_PROCESSOR, value).apply()
+
     /** 1.6.37: what is behind the windows ([com.hayeco.flipspaces.core.spatial.Wallpaper]), none until chosen. */
     var wallpaper: com.hayeco.flipspaces.core.spatial.Wallpaper.Settings
         get() = com.hayeco.flipspaces.core.spatial.Wallpaper.Settings(
@@ -362,9 +410,10 @@ class SpaceStore(context: Context) {
      * starts with it instead of learning it from scratch. Null before the first.
      */
     // 0.5.91: the biases, like the axes and mount, are kept per model (the One started from the Aura's).
+    // Unreleased: per USB product ID on VITURE glasses ([perCalibration]), so two VITURE models keep their own calibration.
     var gyroBias: com.hayeco.flipspaces.core.spatial.Vec3?
-        get() = vec(perModel(KEY_GYRO_BIAS))
-        set(value) = putVec(perModel(KEY_GYRO_BIAS), value)
+        get() = vec(perCalibration(KEY_GYRO_BIAS))
+        set(value) = putVec(perCalibration(KEY_GYRO_BIAS), value)
 
     /**
      * 0.5.15: the bias the static detector last measured, and a worn bias
@@ -373,20 +422,32 @@ class SpaceStore(context: Context) {
      * 0.77 deg/s off on y), so that value is not used as a seed again.
      */
     var staticGyroBias: com.hayeco.flipspaces.core.spatial.Vec3?
-        get() = vec(perModel(KEY_GYRO_BIAS_STATIC))
-        set(value) = putVec(perModel(KEY_GYRO_BIAS_STATIC), value)
+        get() = vec(perCalibration(KEY_GYRO_BIAS_STATIC))
+        set(value) = putVec(perCalibration(KEY_GYRO_BIAS_STATIC), value)
 
     var wornGyroBias: com.hayeco.flipspaces.core.spatial.Vec3?
-        get() = vec(perModel(KEY_GYRO_BIAS_WORN))
-        set(value) = putVec(perModel(KEY_GYRO_BIAS_WORN), value)
+        get() = vec(perCalibration(KEY_GYRO_BIAS_WORN))
+        set(value) = putVec(perCalibration(KEY_GYRO_BIAS_WORN), value)
 
     /**
      * 1.6.65: a worn bias that settled while no static bias was known
      * ([com.hayeco.flipspaces.core.spatial.BiasSavePolicy.settled]), the next session's start until a static one is measured.
      */
     var settledGyroBias: com.hayeco.flipspaces.core.spatial.Vec3?
-        get() = vec(perModel(KEY_GYRO_BIAS_SETTLED))
-        set(value) = putVec(perModel(KEY_GYRO_BIAS_SETTLED), value)
+        get() = vec(perCalibration(KEY_GYRO_BIAS_SETTLED))
+        set(value) = putVec(perCalibration(KEY_GYRO_BIAS_SETTLED), value)
+
+    val hasGyroCalibration: Boolean
+        get() = staticGyroBias != null || wornGyroBias != null || settledGyroBias != null || gyroBias != null
+
+    fun clearGyroCalibration() {
+        prefs.edit()
+            .remove(perCalibration(KEY_GYRO_BIAS))
+            .remove(perCalibration(KEY_GYRO_BIAS_STATIC))
+            .remove(perCalibration(KEY_GYRO_BIAS_WORN))
+            .remove(perCalibration(KEY_GYRO_BIAS_SETTLED))
+            .apply()
+    }
 
     private fun vec(key: String): com.hayeco.flipspaces.core.spatial.Vec3? =
         prefs.getString(key, null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all { v -> v.isFinite() } }
@@ -400,19 +461,20 @@ class SpaceStore(context: Context) {
      * ([com.hayeco.flipspaces.core.spatial.LevelCalibration]), degrees; 0 until one is saved.
      */
     // 0.5.91: per model (the One was tilted by the Aura's 10.65 degree pitch mount); the Aura keeps its keys.
+    // Unreleased: per USB product ID on VITURE glasses ([perCalibration]).
     var mountRollDeg: Float
-        get() = prefs.getFloat(perModel(KEY_MOUNT_ROLL), 0f)
-        set(value) = prefs.edit().putFloat(perModel(KEY_MOUNT_ROLL), value).apply()
+        get() = prefs.getFloat(perCalibration(KEY_MOUNT_ROLL), 0f)
+        set(value) = prefs.edit().putFloat(perCalibration(KEY_MOUNT_ROLL), value).apply()
 
     // 1.6.24: until a level is saved, the model's usual tilt (GlassesModel.defaultMountPitchDeg)
     var mountPitchDeg: Float
-        get() = prefs.getFloat(perModel(KEY_MOUNT_PITCH), model.defaultMountPitchDeg)
-        set(value) = prefs.edit().putFloat(perModel(KEY_MOUNT_PITCH), value).apply()
+        get() = prefs.getFloat(perCalibration(KEY_MOUNT_PITCH), model.defaultMountPitchDeg)
+        set(value) = prefs.edit().putFloat(perCalibration(KEY_MOUNT_PITCH), value).apply()
 
-    val levelCalibrated: Boolean get() = prefs.contains(perModel(KEY_MOUNT_ROLL))
+    val levelCalibrated: Boolean get() = prefs.contains(perCalibration(KEY_MOUNT_ROLL))
 
     fun clearLevel() {
-        prefs.edit().remove(perModel(KEY_MOUNT_ROLL)).remove(perModel(KEY_MOUNT_PITCH)).apply()
+        prefs.edit().remove(perCalibration(KEY_MOUNT_ROLL)).remove(perCalibration(KEY_MOUNT_PITCH)).apply()
     }
 
     /**
@@ -736,7 +798,7 @@ class SpaceStore(context: Context) {
     /** 0.5.37 (Mike: the "Open a new instance if the app is already running" switch in the Menu): off by default. */
     /** 0.5.101: the trackpad Menu's switches kept here (new instance, snap, cursor follows head, keep screen on) to their defaults. */
     fun resetTrackpadSettings() {
-        prefs.edit().remove(KEY_NEW_INSTANCE).remove(KEY_SNAP_WINDOWS).remove(KEY_CURSOR_FOLLOWS_HEAD).remove(KEY_TRACKPAD_KEEPS_SCREEN_ON).apply()
+        prefs.edit().remove(KEY_NEW_INSTANCE).remove(KEY_SNAP_WINDOWS).remove(KEY_CURSOR_FOLLOWS_HEAD).remove(KEY_TRACKPAD_KEEPS_SCREEN_ON).remove(KEY_SPATIAL_KEYBOARD).apply()
     }
 
     var newInstance: Boolean
@@ -759,6 +821,31 @@ class SpaceStore(context: Context) {
         get() = prefs.getBoolean(KEY_HEAD_SCROLL, false)
         set(value) = prefs.edit().putBoolean(KEY_HEAD_SCROLL, value).apply()
 
+    /**
+     * Unreleased (John Davis: a toggle, "traditional or AR keyboard"): the Keyboard button and the launcher's search open
+     * the spatial keyboard in the glasses ([com.hayeco.flipspaces.core.spatial.SpaceKeyboard]) instead of the phone's. Off
+     * by default.
+     */
+    var spatialKeyboard: Boolean
+        get() = prefs.getBoolean(KEY_SPATIAL_KEYBOARD, false)
+        set(value) = prefs.edit().putBoolean(KEY_SPATIAL_KEYBOARD, value).apply()
+
+    /** The size the spatial keyboard was last given, degrees wide. */
+    var spatialKeyboardWidthDeg: Float
+        get() = prefs.getFloat(KEY_SPATIAL_KEYBOARD_WIDTH, com.hayeco.flipspaces.core.spatial.SpaceKeyboard.DEFAULT_WIDTH_DEG)
+        set(value) = prefs.edit().putFloat(KEY_SPATIAL_KEYBOARD_WIDTH, value).apply()
+
+    /** How near it is kept, as a share of the distance it takes by itself. */
+    var spatialKeyboardNearness: Float
+        get() = prefs.getFloat(KEY_SPATIAL_KEYBOARD_NEARNESS, 1f)
+        set(value) = prefs.edit().putFloat(KEY_SPATIAL_KEYBOARD_NEARNESS, value).apply()
+
+    /** Where its letters are: chosen with its globe key, else as the phone's language has them. */
+    var spatialKeyboardArrangement: com.hayeco.flipspaces.core.spatial.KeyArrangement
+        get() = com.hayeco.flipspaces.core.spatial.KeyArrangement.of(prefs.getString(KEY_SPATIAL_KEYBOARD_ARRANGEMENT, null))
+            ?: java.util.Locale.getDefault().let { com.hayeco.flipspaces.core.spatial.KeyArrangement.forLocale(it.language, it.country) }
+        set(value) = prefs.edit().putString(KEY_SPATIAL_KEYBOARD_ARRANGEMENT, value.name).apply()
+
     /** 0.5.37 (Mike: snap a dragged window to the one it nears, with a setting to turn it off): on by default. */
     var snapWindows: Boolean
         get() = prefs.getBoolean(KEY_SNAP_WINDOWS, true)
@@ -777,10 +864,21 @@ class SpaceStore(context: Context) {
      * keeps the phone's screen awake and wakes it when it comes up. Off, the screen sleeps on its
      * own timeout and stays dark while the glasses are used with the hands.
      */
-    /** 0.5.52: window displays on the shell's virtual device (Developer test; [PanelHost.onVirtualDevice]). */
+    /**
+     * 0.5.52: window displays on the shell's virtual device ([PanelHost.onVirtualDevice]). Unreleased (Mike: "users need to
+     * be able to use pocket xr while their phone is locked"): on by default. On Mike's Flip 7 (One UI, Android 16) the plain
+     * window displays carry OWN_DISPLAY_GROUP and ALWAYS_UNLOCKED but still land in the phone's display group 0, so locking
+     * the phone hides every window app (visibleTasks=0); a virtual device's displays get a group of their own. The
+     * Developer switch still turns it off, and Android 13 and below always get plain displays.
+     */
     var panelsOnVirtualDevice: Boolean
-        get() = prefs.getBoolean(KEY_PANELS_ON_VIRTUAL_DEVICE, false)
+        get() = prefs.getBoolean(KEY_PANELS_ON_VIRTUAL_DEVICE, true)
         set(value) = prefs.edit().putBoolean(KEY_PANELS_ON_VIRTUAL_DEVICE, value).apply()
+
+    /** Unreleased: how a window's display takes a new size on this phone ([com.hayeco.flipspaces.core.spatial.ResizeLockGuard]). */
+    var resizeLockGuard: String?
+        get() = prefs.getString(KEY_RESIZE_LOCK_GUARD, null)
+        set(value) = prefs.edit().putString(KEY_RESIZE_LOCK_GUARD, value).apply()
 
     var trackpadKeepsScreenOn: Boolean
         get() = prefs.getBoolean(KEY_TRACKPAD_KEEPS_SCREEN_ON, true)
@@ -933,8 +1031,13 @@ class SpaceStore(context: Context) {
         private const val KEY_TURN_DUTY = "turn_duty_0532"
         private const val KEY_CURSOR_FOLLOWS_HEAD = "cursor_follows_head_0536"
         private const val KEY_TRACKPAD_KEEPS_SCREEN_ON = "trackpad_keeps_screen_on_0551"
+        private const val KEY_RESIZE_LOCK_GUARD = "resize_lock_guard"
         private const val KEY_PANELS_ON_VIRTUAL_DEVICE = "panels_on_virtual_device_0552"
         private const val KEY_GLASSES_SET_FRAME_CLOCK = "glasses_set_frame_clock_0554"
+        private const val KEY_SPATIAL_KEYBOARD = "spatial_keyboard"
+        private const val KEY_SPATIAL_KEYBOARD_WIDTH = "spatial_keyboard_width"
+        private const val KEY_SPATIAL_KEYBOARD_NEARNESS = "spatial_keyboard_nearness"
+        private const val KEY_SPATIAL_KEYBOARD_ARRANGEMENT = "spatial_keyboard_arrangement"
         private const val KEY_SNAP_WINDOWS = "snap_windows_0537"
         private const val KEY_HEAD_SCROLL = "head_scroll_146"
         private const val KEY_NEW_INSTANCE = "new_instance_0537"
@@ -987,6 +1090,10 @@ class SpaceStore(context: Context) {
         private const val KEY_WINDOW_GLOW = "window_glow_122"
         private const val KEY_WINDOW_GLOW_COLOR = "window_glow_color_122"
         private const val KEY_READABILITY = "readability"
+        private const val KEY_AI_3D = "ai_3d"
+        private const val KEY_AI_3D_APPS = "ai_3d_apps"
+        private const val KEY_AI_3D_STRENGTH = "ai_3d_strength"
+        private const val KEY_AI_3D_PROCESSOR = "ai_3d_processor"
         private const val KEY_WALLPAPER = "wallpaper"
         // Unreleased: a new key, so everyone starts at the new full brightness (the old default, 70, was saved as chosen).
         private const val KEY_WALLPAPER_BRIGHTNESS = "wallpaper_brightness_2"

@@ -79,11 +79,26 @@ object WindowControls {
         FULL_SCREEN(PanelZone.FULL_SCREEN),
 
         /**
+         * 1.9.1 (John Davis: "ability to trigger keyboard under each window"): the spatial keyboard ([SpaceKeyboard]) opened
+         * under this window and typing into it, one space left of Immersive, so the row is even round Wide view. App windows
+         * only.
+         */
+        KEYBOARD(PanelZone.KEYBOARD),
+
+        /**
          * Unreleased (discussion 303, VITURE Pro: "a 3D button in each window's top bar" instead of the Menu):
-         * Side by side 3D for the window's app ([SideBySide]), one space right of Back, in Back's capsule. App windows
+         * Side by side 3D for the window's app ([SideBySide]), one space right of Back, in Back's capsule; with [AI_3D]
+         * there, each of the three stands apart on a capsule of its own (Mike mixed the two up, 23 Dec 2026). App windows
          * only, and only while the Space draws 3D side by side ([depthShown]), where the button has something to show.
          */
         DEPTH(PanelZone.DEPTH),
+
+        /**
+         * AI 3D for the window's app ([Ai3d], Mike: "easy for users to enable on their floating app windows"), halfway
+         * between Back and the 3D button, in builds that carry the depth model ([ai3dShown]). Shown in 2D too, where a press asks for 3D; the 3D
+         * button then appears further right, so this one never moves from under the pointer.
+         */
+        AI_3D(PanelZone.AI_3D),
     }
 
     /**
@@ -91,6 +106,9 @@ object WindowControls {
      * ([Control.DEPTH]). Set by the renderer every frame, before the pointer's frame, so drawing and aiming agree.
      */
     @Volatile var depthShown: Boolean = false
+
+    /** This build can do AI 3D, so app windows get its button ([Control.AI_3D]) beside the 3D one. Set as [depthShown] is. */
+    @Volatile var ai3dShown: Boolean = false
 
     /** One control's place: [u0]..[u1] across the body, [v0]..[v1] down it (negative: above), and whether it is round. */
     data class Place(val control: Control, val u0: Float, val u1: Float, val v0: Float, val v1: Float, val round: Boolean) {
@@ -113,7 +131,7 @@ object WindowControls {
     }
 
     /** The controls of [panel], laid out on its surface. */
-    fun layout(panel: SpacePanel, depth: Boolean = depthShown): Layout {
+    fun layout(panel: SpacePanel, depth: Boolean = depthShown, ai3d: Boolean = ai3dShown): Layout {
         val w = PanelCurve.arcWidthM(panel).coerceAtLeast(1e-4f)
         val bodyH = panel.heightM.coerceAtLeast(1e-4f)
         val d = panel.distanceM.coerceAtLeast(0.1f)
@@ -142,7 +160,9 @@ object WindowControls {
         )
         // Unreleased (discussion 303): 3D, one space right of Back, on an app's window while the Space is in 3D. The left
         // side keeps room for as many controls as the right's, so nothing else moves.
-        if (panel.isApp && depth) places += Place(Control.DEPTH, across(h + space), across(2f * h + space), v0, v1, round = true)
+        // With AI 3D the three are spread evenly over that room.
+        if (panel.isApp && ai3d) (1.5f * (h + space)).let { places += Place(Control.AI_3D, across(it), across(it + h), v0, v1, round = true) }
+        if (panel.isApp && depth) (if (ai3d) 3f else 1f).let { places += Place(Control.DEPTH, across(it * (h + space)), across(it * (h + space) + h), v0, v1, round = true) }
         // 0.5.85: Switch app, one space left of Refresh, on an app's window.
         if (panel.isApp) places += Place(Control.SWITCH_APP, 1f - across(4f * h + 3f * space), 1f - across(3f * h + 3f * space), v0, v1, round = true)
         // 0.5.21: Wide view, the same size, the same gap under the window's bottom edge, centred.
@@ -155,6 +175,9 @@ object WindowControls {
             // 0.5.37: Immersive, one space to Wide view's left.
             val i1 = 0.5f - across(h) / 2f - across(space)
             places += Place(Control.IMMERSIVE, i1 - across(h), i1, b0, b0 + h / bodyH, round = true)
+            // 1.9.1: the keyboard, one space to Immersive's left.
+            val k1 = i1 - across(h) - across(space)
+            places += Place(Control.KEYBOARD, k1 - across(h), k1, b0, b0 + h / bodyH, round = true)
             // Bridge test 10: Full screen, one space to Fit video's right.
             val s0 = f0 + across(h) + across(space)
             places += Place(Control.FULL_SCREEN, s0, s0 + across(h), b0, b0 + h / bodyH, round = true)
@@ -176,14 +199,17 @@ object WindowControls {
     private val CAPSULE_GROUPS = listOf(
         listOf(Control.BACK, Control.DEPTH),
         listOf(Control.SWITCH_APP, Control.REFRESH, Control.RESET, Control.CLOSE),
-        listOf(Control.IMMERSIVE, Control.WIDE_VIEW, Control.FIT_VIDEO, Control.FULL_SCREEN),
+        listOf(Control.KEYBOARD, Control.IMMERSIVE, Control.WIDE_VIEW, Control.FIT_VIDEO, Control.FULL_SCREEN),
     )
+
+    private val GROUPS_WITH_AI_3D = listOf(listOf(Control.BACK), listOf(Control.AI_3D), listOf(Control.DEPTH)) + CAPSULE_GROUPS.drop(1)
 
     fun capsules(panel: SpacePanel, l: Layout = layout(panel)): List<Capsule> {
         val w = PanelCurve.arcWidthM(panel).coerceAtLeast(1e-4f)
         val bodyH = panel.heightM.coerceAtLeast(1e-4f)
         val pad = CAPSULE_PAD_SHARE * l.heightM
-        return CAPSULE_GROUPS.mapNotNull { group ->
+        val apart = l.places.any { it.control == Control.AI_3D }
+        return (if (apart) GROUPS_WITH_AI_3D else CAPSULE_GROUPS).mapNotNull { group ->
             val ps = l.places.filter { it.control in group }.sortedBy { it.u0 }
             if (ps.isEmpty()) return@mapNotNull null
             Capsule(

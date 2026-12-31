@@ -42,7 +42,7 @@ class MenuFollowsFocusTest {
                 m.name == "hashCode" -> System.identityHashCode(proxy)
                 m.name == "toString" -> "test host"
                 m.name in answers -> answers[m.name]
-                m.name == "focusedTextSize" || m.name == "focusedSideBySide" || m.name == "focusedSwipeScroll" || m.name == "focusedShape" -> null
+                m.name == "focusedTextSize" || m.name == "focusedAi3d" || m.name == "focusedSideBySide" || m.name == "focusedSwipeScroll" || m.name == "focusedShape" -> null
                 t == java.lang.Boolean.TYPE -> false
                 t == Integer.TYPE -> 0
                 t == java.lang.Float.TYPE -> 0f
@@ -77,7 +77,7 @@ class MenuFollowsFocusTest {
         assertEquals("Text size in Chrome", texts(row!!).first())
         assertNotNull(screen.menuRow(PadScreen.MENU_SIDE_BY_SIDE))
         // 1.6.0 (issue 119): Scroll by swiping for the focused window's app.
-        assertEquals("Scroll by swiping in Chrome: OFF", texts(screen.menuRow(PadScreen.MENU_SWIPE_SCROLL)!!).first())
+        assertEquals("Scroll by swiping in Chrome", texts(screen.menuRow(PadScreen.MENU_SWIPE_SCROLL)!!).first())
         assertEquals("this_window", screen.menuRowTags().first { it.startsWith("menu:section:") }.removePrefix("menu:section:"))
     }
 

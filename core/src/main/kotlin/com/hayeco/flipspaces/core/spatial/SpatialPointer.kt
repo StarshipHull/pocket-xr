@@ -50,6 +50,9 @@ sealed interface SpaceAction {
      */
     data class Launcher(val input: LauncherInput, val hand: HandSide? = null) : SpaceAction
 
+    /** Unreleased (the spatial keyboard): the trackpad pushes, pulls or sizes the card it carries, or steps the one under it. */
+    data class Card(val input: CardInput) : SpaceAction
+
     /** The pointer over a panel's content without pressing (0.4.1): mouse hover in its app. */
     data class Hover(val panelId: Int, val phase: HoverPhase, val u: Float, val v: Float) : SpaceAction
 
@@ -104,6 +107,12 @@ sealed interface SpaceAction {
 
     /** Unreleased (discussion 303): the window's 3D button, Side by side 3D on or off for its app ([WindowControls.Control.DEPTH]). */
     data class DepthPanel(val panelId: Int) : SpaceAction
+
+    /** The window's AI 3D button, on or off for its app ([WindowControls.Control.AI_3D]). */
+    data class Ai3dPanel(val panelId: Int) : SpaceAction
+
+    /** 1.9.1: the window's Keyboard button: the spatial keyboard under it, or away again ([WindowControls.Control.KEYBOARD]). */
+    data class KeyboardPanel(val panelId: Int) : SpaceAction
 
     /** 0.5.17: a three finger swipe ([ThreeFingerRoute]: up Recent apps, down the Control panel, sideways Back). */
     data class ThreeFinger(val direction: SwipeDirection) : SpaceAction
@@ -315,11 +324,41 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
     /** 0.5.17: a two finger scroll over empty space turning the view (no head tracking), [lastDx] pad units. */
     private data class PadTurning(var lastDx: Float) : Grab
 
+    /**
+     * Unreleased (John Davis: horizontal hand scroll to move through floating windows): a hand pinch dragged over empty
+     * space turns the view ([SpaceAction.TurnView]), measured in the head's frame so the turn never feeds back into the
+     * ray. Waits until the hand moves [HAND_TURN_SLOP_DEG] so a casual tap on empty space never nudges the view.
+     */
+    private class HandTurning(val startYawDeg: Float, var lastYawDeg: Float, var engaged: Boolean = false) : Grab
+
     /** A press on a button (a panel's Back): nothing to drag, nothing to release. */
     private data object Button : Grab
 
     /** A press the [pressFilter] took. 0.5.25: its moves and release go to the launcher ([SpaceAction.Launcher]). */
     private data object Claim : Grab
+
+    /**
+     * Unreleased (Mike, 23 Dec 2026, the spatial keyboard: "it doesnt select the move bar unless i hold press it and i still
+     * cant move it closer or further"): a card the trackpad carries, as [Holding] is for a window: picked up by a click on
+     * its bar or corner ([carryHandle]), taken along by the cursor until a tap drops it, pushed and sized by two fingers or
+     * the strip. The card itself moves and sizes ([SpaceAction.Launcher]'s moves, [SpaceAction.Card]).
+     */
+    private class Carrying(val sinceFrame: Int, val sinceMs: Long) : Grab {
+        /** The press that picked it up is still down: its release drops unless it was a click. */
+        var pickPress = true
+        var pickMoved = 0f
+        var pressMs: Long? = null
+        var pressMoved = 0f
+
+        /** Two fingers: their travel, the decision (true: push and pull, false: size), the spread last seen. */
+        var twoAx = 0f
+        var twoAy = 0f
+        var twoBx = 0f
+        var twoBy = 0f
+        var twoPush: Boolean? = null
+        var twoSpread = 0f
+        var stripDy = 0f
+    }
 
     /** 0.5.25: a two finger swipe or wheel over the open launcher, which pages it. */
     private data object LauncherScroll : Grab
@@ -392,6 +431,25 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
      * [SpaceAction.Claimed] and never touches a panel.
      */
     var pressFilter: ((Ray) -> Boolean)? = null
+
+    /**
+     * Unreleased (Mike, 13 Dec 2026, Flip 7: a window held by its title bar stayed held when Home opened the launcher,
+     * and the scroll strip then resized it behind the launcher): true while the launcher (or the control sheets) is
+     * open, wherever the ray is. Windows held from the trackpad are let go then ([dropHoldsUnderLauncher]).
+     */
+    var launcherOpen: (() -> Boolean)? = null
+
+    /** Unreleased: true along a ray on the spatial keyboard's bar or corner: a trackpad click there picks it up ([Carrying]). */
+    var carryHandle: ((Ray) -> Boolean)? = null
+
+    /** Unreleased: true along a ray on the spatial keyboard: the Further and Closer buttons step it, not a window. */
+    var onCard: ((Ray) -> Boolean)? = null
+
+    /** Unreleased: whether the card carried is still there and shown; the trackpad lets go of one that went away. */
+    var cardThere: (() -> Boolean)? = null
+
+    /** Unreleased: the trackpad carries the spatial keyboard. */
+    val carrying: Boolean get() = main.grab is Carrying
 
     /** The panel and zone under the main ray at the last update, for drawing the hover state. */
     val hover: PanelHit? get() = main.hover
@@ -724,12 +782,12 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         // hidden ([hoverSuspended]) it hovers nothing, as nothing is shown there.
         if (anchoredCursor(main) && main.worldAim == null) anchorIfFixed(head)
         if (handsSetAside) setHandsAside(layout, out)
-        if (hoverSuspended && main.grab == null) hoverTo(main, null, out) else follow(main, ray(main, head), layout, out)
+        if (hoverSuspended && main.grab == null) hoverTo(main, null, out) else follow(main, ray(main, head), head, layout, out)
         for (a in hands.values.toList()) {
             // The direct hand aim, when the app gives one, takes the place of the eased aim.
             val direct = a.hand?.let { directAim?.invoke(it) }
             if (direct != null) a.worldAim = direct else applyInterp(a)
-            follow(a, ray(a, head), layout, out)
+            follow(a, ray(a, head), head, layout, out)
         }
         padFrame(layout, out)
         return out
@@ -749,6 +807,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         lastFrameMs = clockMs
         coastFrame(dtS, out)
         throwFrame(out)
+        (main.grab as? Carrying)?.let { if (frames - it.sinceFrame > 1 && cardThere?.invoke() == false) release(main, layout, out, cancel = true) }
         // 0.5.86: no fit to show with nothing held.
         if (main.grab !is Holding) fitPreview = null
         (main.grab as? Holding)?.let { g ->
@@ -792,7 +851,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         val pointed = (listOf(main) + hands.values).flatMap { listOfNotNull(it.hover?.panel?.id, grabbedPanelId(it)) }
         bars.update(pointed, layout.panels.map { it.id }, clockMs)
         val zone = main.hover?.zone
-        if (zone != lastHoverZone && (zone == PanelZone.BACK || zone == PanelZone.REFRESH || zone == PanelZone.SWITCH_APP || zone == PanelZone.RESET || zone == PanelZone.CLOSE || zone == PanelZone.WIDE_VIEW || zone == PanelZone.FIT_VIDEO || zone == PanelZone.IMMERSIVE || zone == PanelZone.FULL_SCREEN || zone == PanelZone.DEPTH)) {
+        if (zone != lastHoverZone && (zone == PanelZone.BACK || zone == PanelZone.REFRESH || zone == PanelZone.SWITCH_APP || zone == PanelZone.RESET || zone == PanelZone.CLOSE || zone == PanelZone.WIDE_VIEW || zone == PanelZone.FIT_VIDEO || zone == PanelZone.IMMERSIVE || zone == PanelZone.FULL_SCREEN || zone == PanelZone.DEPTH || zone == PanelZone.AI_3D || zone == PanelZone.KEYBOARD)) {
             out += SpaceAction.Haptic(PadHaptic.HOVER_BUTTON)
         }
         lastHoverZone = zone
@@ -809,7 +868,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
             lockedNotice(out, kind.label)
             return out
         }
-        if (main.grab is Holding) release(main, layout, out, cancel = false)
+        if (main.grab is Holding || main.grab is Carrying) release(main, layout, out, cancel = false)
         val l = latest(layout, out)
         val headYaw = Angles.of(lastHead.forward).yawDeg
         val targets = ArrangeLayouts.place(kind, l.panels, headYaw, mainId)
@@ -961,7 +1020,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
 
     /** True when [signal] was the held group's (see [holdAll]); hands holding it leave every other input as it is. */
     private fun allSignal(h: AllHold, signal: PointerSignal, head: Quat, layout: SpaceLayout, out: MutableList<SpaceAction>): Boolean {
-        if (h.byHands || signal is PointerSignal.ForHand || signal is PointerSignal.AllWindows) return false
+        if (h.byHands || signal is PointerSignal.ForHand || signal is PointerSignal.AllWindows || signal is PointerSignal.TurnView) return false
         when (signal) {
             is PointerSignal.Down -> allEnd(h, layout, out, cancel = false)
             is PointerSignal.Up -> Unit
@@ -1119,14 +1178,16 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         dir: Vec3? = null,
     ) {
         // Unreleased: the mouse leads with Cursor follows head off ([handsSetAside]): a hand's signals go nowhere.
-        if (handsSetAside && (signal is PointerSignal.ForHand || signal is PointerSignal.AllWindows)) {
+        if (handsSetAside && (signal is PointerSignal.ForHand || signal is PointerSignal.AllWindows || signal is PointerSignal.TurnView)) {
             setHandsAside(layout, out)
             return
         }
+        dropHoldsUnderLauncher(layout, out)
         // 0.5.88: while every window is held from the trackpad, its gestures move them all ([allSignal]).
         allHold?.let { h -> if (allSignal(h, signal, head, layout, out)) return }
         when (signal) {
             is PointerSignal.AllWindows -> allWindows(signal, layout, out)
+            is PointerSignal.TurnView -> out += SpaceAction.TurnView(signal.deltaYawDeg)
             PointerSignal.ToggleAllWindows -> {
                 release(a, layout, out, cancel = true)
                 out += toggleAllWindows(latest(layout, out))
@@ -1157,15 +1218,20 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 travelOutside(wasOutside, signal.dx * settings.trackpadDegPerPx, -signal.dy * settings.trackpadDegPerPx)
                 clampAfterMove(wasOutside)
                 anchorIfFixed(head)
-                follow(main, ray(main, head), layout, out)
+                follow(main, ray(main, head), head, layout, out)
             }
             is PointerSignal.MoveTo -> {
                 if (settings.handsSteer) aimAt(a, signal.x, signal.y, signal.timeMs, headAt, origin, dir, held = signal.held)
-                follow(a, ray(a, head), layout, out)
+                follow(a, ray(a, head), head, layout, out)
             }
             is PointerSignal.Down -> {
                 // 0.5.17: a press while the trackpad holds a window is the drop's tap; the app under it gets nothing.
                 (a.grab as? Holding)?.let { g ->
+                    g.pressMs = clockMs
+                    g.pressMoved = 0f
+                    return
+                }
+                (a.grab as? Carrying)?.let { g ->
                     g.pressMs = clockMs
                     g.pressMoved = 0f
                     return
@@ -1175,11 +1241,15 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 a.interp.snap(clockMs)
                 if (a.interp.ready) applyInterp(a)
                 release(a, layout, out, cancel = true)
-                if (!startStretch(a, head, layout, out)) press(a, ray(a, head), layout, out, pad = signal.pad)
+                if (!startStretch(a, head, layout, out)) press(a, ray(a, head), head, layout, out, pad = signal.pad)
             }
             is PointerSignal.Up -> {
                 (a.grab as? Holding)?.let { g ->
                     holdUp(a, g, layout, out)
+                    return
+                }
+                (a.grab as? Carrying)?.let { g ->
+                    carryUp(a, g, layout, out)
                     return
                 }
                 // 0.5.11: a hand's scroll ends where it is going, with its speed, so the app flings;
@@ -1194,7 +1264,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 signal.at?.let { if (settings.handsSteer) aimAt(a, it.x, it.y, signal.timeMs, headAt, origin, dir, held = true) }
                 a.interp.snap(clockMs)
                 if (a.interp.ready) applyInterp(a)
-                follow(a, ray(a, head), layout, out)
+                follow(a, ray(a, head), head, layout, out)
                 release(a, layout, out, cancel = false)
             }
             is PointerSignal.Scroll -> scroll(signal, head, layout, panelPixels, out)
@@ -1210,7 +1280,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
             }
             PointerSignal.SecondaryTap -> {
                 // 0.5.17: no right click on a held window.
-                if (main.grab is Holding) return
+                if (main.grab is Holding || main.grab is Carrying) return
                 release(main, layout, out, cancel = true)
                 // 0.5.25: on the open launcher a right click is its long press menu.
                 val r = ray(main, head)
@@ -1238,6 +1308,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
 
     private fun pad(s: PadSignal, head: Quat, layout: SpaceLayout, out: MutableList<SpaceAction>) {
         val held = main.grab as? Holding
+        (main.grab as? Carrying)?.let { if (carrySignal(it, s, layout, out)) return }
         when (s) {
             is PadSignal.Move -> {
                 if (held != null) return holdMove(held, s, layout, out)
@@ -1253,7 +1324,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 travelOutside(wasOutside, s.yawDeg, s.pitchDeg)
                 clampAfterMove(wasOutside)
                 anchorIfFixed(head)
-                follow(main, ray(main, head), layout, out)
+                follow(main, ray(main, head), head, layout, out)
             }
             is PadSignal.TwoFinger -> if (held != null) holdTwo(held, s, layout, out)
             is PadSignal.Scroll -> when {
@@ -1287,7 +1358,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                     mouseRefFromPointer = false
                     laserPinnedSinceMs = Long.MIN_VALUE
                     out += SpaceAction.Note("Home held 1 s: the cursor is recentred in front")
-                    follow(main, ray(main, head), layout, out)
+                    follow(main, ray(main, head), head, layout, out)
                 }
             }
             is PadSignal.Mode -> {
@@ -1303,6 +1374,72 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
             is PadSignal.Window -> window(s, held, head, layout, out)
             is PadSignal.Curve -> curveSlide(s, held, head, layout, out)
         }
+    }
+
+    /** Unreleased: the trackpad's gestures while it carries the spatial keyboard, as [holdMove] and [holdTwo] are for a window. */
+    private fun carrySignal(g: Carrying, s: PadSignal, layout: SpaceLayout, out: MutableList<SpaceAction>): Boolean {
+        when (s) {
+            is PadSignal.Move -> {
+                val step = kotlin.math.hypot(s.dx, s.dy)
+                if (g.pickPress) g.pickMoved += step
+                if (g.pressMs != null) g.pressMoved += step
+                // The cursor carries it. In Spatial Mouse the phone does, and a swipe pushes it or sizes it.
+                if (padMode != PadMode.SPATIAL_MOUSE) return false
+                if (clockMs - g.sinceMs < PadWindowMath.MOUSE_IGNORE_MS) return true
+                out += SpaceAction.Card(if (PadWindowMath.mouseSwipeIsDepth(s.dx, s.dy)) CardInput.Push(s.dy) else CardInput.Scale(1f + PadWindowMath.mouseScaleStep(s.dx)))
+            }
+            is PadSignal.TwoFinger -> when (s.phase) {
+                Phase.BEGIN -> {
+                    g.twoAx = 0f; g.twoAy = 0f; g.twoBx = 0f; g.twoBy = 0f
+                    g.twoPush = null
+                    g.twoSpread = s.spread
+                }
+                Phase.UPDATE -> {
+                    g.twoAx += s.ax; g.twoAy += s.ay; g.twoBx += s.bx; g.twoBy += s.by
+                    if (g.twoPush == null) g.twoPush = PadWindowMath.sameWay(g.twoAx, g.twoAy, g.twoBx, g.twoBy)
+                    when (g.twoPush) {
+                        true -> out += SpaceAction.Card(CardInput.Push((s.ay + s.by) / 2f))
+                        false -> {
+                            out += SpaceAction.Card(CardInput.Scale(s.spread.coerceAtLeast(1e-3f) / g.twoSpread.coerceAtLeast(1e-3f)))
+                            g.twoSpread = s.spread
+                        }
+                        null -> Unit
+                    }
+                }
+                Phase.END -> g.twoPush = null
+            }
+            is PadSignal.Scroll -> if (s.strip) {
+                if (s.phase == Phase.BEGIN) g.stripDy = 0f
+                val dy = s.dy - g.stripDy
+                g.stripDy = s.dy
+                if (dy != 0f) out += SpaceAction.Card(CardInput.Push(dy))
+            }
+            is PadSignal.Pinch, is PadSignal.Curve -> Unit
+            is PadSignal.Window -> when (s.action) {
+                WindowAction.FURTHER, WindowAction.CLOSER -> out += SpaceAction.Card(CardInput.Step(s.action == WindowAction.FURTHER, s.step))
+                // Move or Resize pressed again drops it, as a window.
+                WindowAction.MOVE, WindowAction.RESIZE -> release(main, layout, out, cancel = false)
+                else -> Unit
+            }
+            is PadSignal.Home -> {
+                if (s.event == HomeEvent.PRESS || s.event == HomeEvent.RELEASE) release(main, layout, out, cancel = false)
+                return false
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** The release of a press while the keyboard is carried, by the same rules as a window's ([holdUp]). */
+    private fun carryUp(a: Aim, g: Carrying, layout: SpaceLayout, out: MutableList<SpaceAction>) {
+        if (g.pickPress) {
+            g.pickPress = false
+            if (clockMs - g.sinceMs >= PadWindowMath.DROP_TAP_MS || g.pickMoved > PadWindowMath.DROP_MOVE) release(a, layout, out, cancel = false)
+            return
+        }
+        val pressed = g.pressMs ?: return
+        g.pressMs = null
+        if (PadWindowMath.dropsOnTap(clockMs - pressed, g.pressMoved, frames - g.sinceFrame)) release(a, layout, out, cancel = false)
     }
 
     /** 0.5.17 cover screen: true while the held window is held to resize, so one finger resizes and pushes ([WindowAction.RESIZE]). */
@@ -1391,6 +1528,11 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
      * the cursor, by [CoverWindowStep] without picking it up.
      */
     private fun window(s: PadSignal.Window, held: Holding?, head: Quat, layout: SpaceLayout, out: MutableList<SpaceAction>) {
+        // Unreleased: Further and Closer with the cursor on the spatial keyboard are for it.
+        if (held == null && (s.action == WindowAction.FURTHER || s.action == WindowAction.CLOSER) && onCard?.invoke(ray(main, head)) == true) {
+            out += SpaceAction.Card(CardInput.Step(s.action == WindowAction.FURTHER, s.step))
+            return
+        }
         // 1.1.15: Lock screens: the window buttons pick nothing up and step nothing.
         if (windowsLocked) return lockedNotice(out, "${s.action.name.lowercase()} window button")
         when (s.action) {
@@ -1853,6 +1995,18 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         }
     }
 
+    /**
+     * Unreleased: the head's recentre is applied a moment after the press (1.6.33), so on Spatial Mouse the dot was put in
+     * front of the head of before it, and then sat as far off the middle as the head had been tilted: pressed while looking
+     * 21 degrees down, at the bottom of the view. Called once the head is in its new frame: the phone's next aim is in
+     * front of it.
+     */
+    fun headRecentred() {
+        if (!phoneAims) return
+        mouseRef = null
+        mouseRefFromPointer = false
+    }
+
     /** Spatial Mouse: the phone's turn since the last recentre, from where the head looked then, is the ray in the room. */
     private fun mouseAim(s: PadSignal.Aim, head: Quat, layout: SpaceLayout, out: MutableList<SpaceAction>) {
         if (!s.yawDeg.isFinite() || !s.pitchDeg.isFinite()) return
@@ -1913,7 +2067,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
             g.yaw = wrapDegrees(yaw + off.first)
             g.pitch = (pitch + off.second).coerceIn(-PanelLimits.MAX_PITCH, PanelLimits.MAX_PITCH)
         }
-        follow(main, ray(main, head), layout, out)
+        follow(main, ray(main, head), head, layout, out)
     }
 
     /**
@@ -2043,16 +2197,28 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         hands.values.filter { it.grab is Stretching }.forEach { it.grab = null }
     }
 
-    private fun press(a: Aim, ray: Ray, layout: SpaceLayout, out: MutableList<SpaceAction>, pad: Boolean = false) {
+    private fun press(a: Aim, ray: Ray, head: Quat, layout: SpaceLayout, out: MutableList<SpaceAction>, pad: Boolean = false) {
         if (pressFilter?.invoke(ray) == true) {
-            a.grab = Claim
+            a.grab = if (pad && a === main && carryHandle?.invoke(ray) == true) {
+                out += SpaceAction.Haptic(PadHaptic.PICKUP)
+                out += SpaceAction.Note("the spatial keyboard picked up from the trackpad")
+                Carrying(frames, clockMs)
+            } else {
+                Claim
+            }
             a.hover = null
             out += SpaceAction.Claimed(ray, a.hand)
             return
         }
         val hit = WindowLock.view(PanelHitTester.nearest(ray, pressable(layout), settings.pressMarginDeg), windowsLocked)
         out += SpaceAction.Pressed(PressReport.of(ray, hit, layout.panels))
-        if (hit == null) return
+        if (hit == null) {
+            if (a.hand != null) {
+                val yaw = Angles.of(head.conjugate().rotate(ray.dir)).yawDeg
+                a.grab = HandTurning(yaw, yaw)
+            }
+            return
+        }
         // The pointer that pressed is the one whose hover the apps get from now on.
         val wasOwner = hoverOwner
         if (wasOwner != null && wasOwner !== a) hoverTo(wasOwner, null, out)
@@ -2154,6 +2320,14 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 out += SpaceAction.DepthPanel(hit.panel.id)
                 Button
             }
+            PanelZone.AI_3D -> {
+                out += SpaceAction.Ai3dPanel(hit.panel.id)
+                Button
+            }
+            PanelZone.KEYBOARD -> {
+                out += SpaceAction.KeyboardPanel(hit.panel.id)
+                Button
+            }
         }
     }
 
@@ -2198,7 +2372,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         }
     }
 
-    private fun follow(a: Aim, ray: Ray, layout: SpaceLayout, out: MutableList<SpaceAction>) {
+    private fun follow(a: Aim, ray: Ray, head: Quat, layout: SpaceLayout, out: MutableList<SpaceAction>) {
         when (val g = a.grab) {
             is Touching -> {
                 val panel = layout.panel(g.panelId) ?: return
@@ -2274,7 +2448,7 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 if (g.touched) out += SpaceAction.Touch(g.panelId, TouchPhase.CANCEL, g.u, g.v)
                 out += SpaceAction.Note("window ${panel.id} ${panel.label}: resize handle dragged %.1f deg after %d ms, resizing".fmt(moved, clockMs - g.sinceMs))
                 a.grab = Resizing(g.panelId)
-                follow(a, ray, layout, out)
+                follow(a, ray, head, layout, out)
             }
             is Resizing -> {
                 val panel = layout.panel(g.panelId) ?: return
@@ -2322,8 +2496,20 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                 s.factor = factor
                 out += SpaceAction.Layout(layout.replace(next), commit = false)
             }
+            is HandTurning -> {
+                val yaw = Angles.of(head.conjugate().rotate(ray.dir)).yawDeg
+                if (!g.engaged) {
+                    if (abs(wrapDegrees(yaw - g.startYawDeg)) < HAND_TURN_SLOP_DEG) return
+                    g.engaged = true
+                    g.lastYawDeg = yaw
+                    return
+                }
+                val delta = wrapDegrees(yaw - g.lastYawDeg)
+                g.lastYawDeg = yaw
+                if (delta != 0f) out += SpaceAction.TurnView(delta * HAND_TURN_GAIN)
+            }
             // 0.5.25: a press the launcher took follows its ray (a drag pages it, a hold is its long press).
-            Claim -> {
+            Claim, is Carrying -> {
                 a.hover = panelHit(ray, layout)
                 out += SpaceAction.Launcher(LauncherInput.Move(ray), a.hand)
             }
@@ -2454,6 +2640,23 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         }
     }
 
+    /**
+     * Unreleased (Mike, 13 Dec 2026): with the launcher open, the windows behind it take nothing, so a window held from
+     * the trackpad (or all of them) is let go where it is before the signal is read. The strip, a two finger drag or a
+     * pinch then reach the launcher, not a window.
+     */
+    private fun dropHoldsUnderLauncher(layout: SpaceLayout, out: MutableList<SpaceAction>) {
+        if (launcherOpen?.invoke() != true) return
+        if (main.grab is Holding) {
+            out += SpaceAction.Note("the launcher is open: the held window is let go where it is")
+            release(main, layout, out, cancel = false)
+        }
+        allHold?.takeIf { !it.byHands }?.let {
+            out += SpaceAction.Note("the launcher is open: the held windows are let go where they are")
+            allEnd(it, layout, out, cancel = false)
+        }
+    }
+
     private fun release(a: Aim, layout: SpaceLayout, out: MutableList<SpaceAction>, cancel: Boolean) {
         when (val g = a.grab) {
             is Touching -> out += SpaceAction.Touch(g.panelId, if (cancel) TouchPhase.CANCEL else TouchPhase.UP, g.u, g.v)
@@ -2503,11 +2706,15 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
                     out += SpaceAction.Note("window ${p.id} ${p.label} dropped at yaw %.1f, pitch %.1f, %.2f m, curve %.0f %%%s".fmt(placed.yawDeg, placed.pitchDeg, p.distanceM, p.curve * 100, target.toId?.let { ", snapped to window $it" } ?: ""))
                 }
             }
-            is PadTurning -> Unit
+            is PadTurning, is HandTurning -> Unit
             // Lift both fingers where they are: an app zoom ends, it is not undone.
             is Zooming -> out += SpaceAction.Zoom(g.panelId, g.u, g.v, g.factor, Phase.END)
             // 0.5.25: the launcher's press ends: a tap, the end of a drag, or nothing after its long press.
             Claim -> out += SpaceAction.Launcher(LauncherInput.Release(cancel), a.hand)
+            is Carrying -> {
+                out += SpaceAction.Launcher(LauncherInput.Release(cancel), a.hand)
+                out += SpaceAction.Note("the spatial keyboard let go from the trackpad after ${clockMs - g.sinceMs} ms${if (cancel) " (cancelled)" else ""}")
+            }
             is Turning, is Wheeling, LauncherScroll, Button, null -> Unit
         }
         a.grab = null
@@ -2752,3 +2959,21 @@ private const val LASER_LOST_MS = 2_000L
 
 /** Unreleased: how long after a physical mouse's last move Spatial Mouse leaves the pointer to it ([SpatialPointer.mouseTookOver]). */
 const val MOUSE_TAKES_OVER_MS = 1_500L
+
+/** Unreleased (John Davis): how far (degrees in the head's frame) a hand pinch over empty space moves before turning the view. */
+private const val HAND_TURN_SLOP_DEG = 2.0f
+
+/** Unreleased (John Davis): degrees the view turns per degree a pinched hand drags sideways over empty space. */
+private const val HAND_TURN_GAIN = 2.0f
+
+/** Unreleased: what the trackpad does to the spatial keyboard besides moving it ([SpaceAction.Card]). */
+sealed interface CardInput {
+    /** Pushed by [dy] pad units (up is further), as a held window. */
+    data class Push(val dy: Float) : CardInput
+
+    /** Sized to [ratio] of what it is. */
+    data class Scale(val ratio: Float) : CardInput
+
+    /** One [step] of the Further or Closer button. */
+    data class Step(val further: Boolean, val step: Float) : CardInput
+}

@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unreleased (Mike, 19 Dec 2026): the What's New screen that opens once after an update (WhatsNewActivity,
+     ui/whatsnew, core's WhatsNew). Each topic has a title, a line and how it was tried. Every language has every one of
+     these strings (WhatsNewTranslationsTest). -->
+<resources>
+    <string name="manifest_whats_new">What\'s new</string>
+    <!-- The small line over the title. %1$s is this copy's version, such as 1.7.3 -->
+    <string name="whats_new_eyebrow">Pocket XR %1$s</string>
+    <string name="whats_new_title">What\'s new</string>
+    <!-- Over the list of smaller changes under the big card -->
+    <string name="whats_new_more">Also in this update</string>
+    <string name="whats_new_done">Got it</string>
+    <string name="whats_new_all_notes">All release notes</string>
+    <!-- Settings' and the Menu's row that opens this screen again, and its second line -->
+    <string name="whats_new_row">What\'s new</string>
+    <string name="whats_new_row_detail">The latest changes, and what was tried on glasses</string>
+    <!-- The labels on each change -->
+    <string name="whats_new_kind_new">New</string>
+    <string name="whats_new_kind_better">Better</string>
+    <string name="whats_new_kind_fixed">Fixed</string>
+    <!-- Beside a change's label. %1$s is the version it came in, such as 1.7.1 -->
+    <string name="whats_new_in_version">in %1$s</string>
+    <!-- Read out by screen readers for the big picture at the top -->
+    <string name="whats_new_picture">XR glasses. A press on the anchor button holds the windows in front of you still.</string>
+
+    <!-- 1.7.1 -->
+    <string name="whats_new_aura_anchor_button_title">Your Aura\'s anchor button holds windows still</string>
+    <string name="whats_new_aura_anchor_button_body">Press the anchor button on your XREAL Aura and the windows you\'re looking at stay put while you turn your head. Press it again to get windows all around you back. Recenter now recenters the glasses too.</string>
+    <string name="whats_new_aura_anchor_button_tried">Tried on an XREAL Aura with a Galaxy Z Flip 7</string>
+    <string name="whats_new_one_anchor_button_title">The same for the XREAL One series</string>
+    <string name="whats_new_one_anchor_button_body">On the One, One Pro, One Pro+ and 1S, Pocket XR now notices the glasses\' own Anchor button and stops turning the windows a second time.</string>
+    <string name="whats_new_one_anchor_button_tried">Not tried on One glasses yet. If windows still move the wrong way, tap Send logs.</string>
+
+    <!-- 1.7.2 -->
+    <string name="whats_new_spatial_mouse_full_screen_title">Spatial Mouse works over full screen apps</string>
+    <string name="whats_new_spatial_mouse_full_screen_body">With YouTube or Netflix full screen on the glasses, turning the phone now moves the cursor, and it stays still while the phone rests.</string>
+    <string name="whats_new_spatial_mouse_full_screen_tried">Contributed by Loosetooth. Tried on a VITURE Luma Pro.</string>
+
+    <!-- 1.7.0 -->
+    <string name="whats_new_xbx_head_tracking_title">Head tracking on XBX A01 and A01+</string>
+    <string name="whats_new_xbx_head_tracking_body">These glasses only send head tracking after a handshake and a steady heartbeat, which Pocket XR now sends.</string>
+    <string name="whats_new_xbx_head_tracking_tried">Contributed by gvuser. Tried on an XBX A01+.</string>
+    <string name="whats_new_smoother_scrolling_title">Smoother scrolling and taps</string>
+    <string name="whats_new_smoother_scrolling_body">Scrolling a window no longer stops for a moment and then catches up all at once.</string>
+    <string name="whats_new_smoother_scrolling_tried">Contributed by gvuser. Tried on an XBX A01+.</string>
+    <string name="whats_new_recenter_dot_title">Recenter puts the Spatial Mouse dot in the middle</string>
+    <string name="whats_new_recenter_dot_body">Pressing Recenter while looking down no longer leaves the dot at the bottom of the view.</string>
+    <string name="whats_new_recenter_dot_tried">Contributed by gvuser. Tried on an XBX A01+.</string>
+    <string name="whats_new_air_usb_prompt_title">The USB prompt for XREAL Air glasses shows again</string>
+    <string name="whats_new_air_usb_prompt_body">The trackpad could cover Android\'s USB question, so head tracking stayed off. Pocket XR now asks again once the trackpad is back.</string>
+    <string name="whats_new_air_usb_prompt_tried">Contributed by gvuser. Tried on an XBX A01+.</string>
+    <string name="whats_new_opens_on_more_phones_title">Pocket XR opens on more phones</string>
+    <string name="whats_new_opens_on_more_phones_body">If Android refuses to open the trackpad, Pocket XR tries another way instead of closing as it opens.</string>
+    <string name="whats_new_opens_on_more_phones_tried">Reported on a Galaxy S23 Ultra. Not tried on that phone yet.</string>
+    <string name="whats_new_steady_video_title">Steadier windows while a video plays</string>
+    <string name="whats_new_steady_video_body">If the phone can\'t keep up with a 60 fps video, windows now drop to 30 fps for a while, instead of the whole Space slowing down and shaking.</string>
+    <string name="whats_new_steady_video_tried">Reported on a Galaxy S20 with VITURE Luma XR glasses. Not tried on that phone yet.</string>
+    <string name="whats_new_mirror_phones_title">Spaces on phones that only mirror</string>
+    <string name="whats_new_mirror_phones_body">On phones that only mirror their screen to the glasses, Pocket XR now draws the Space on the glasses and the phone becomes the trackpad.</string>
+    <string name="whats_new_mirror_phones_tried">Worked on a OnePlus 13 with XREAL Air 2 Pro glasses in a test build.</string>
+    <string name="whats_new_luma_ultra_6dof_title">Head tracking and 6DoF on the VITURE Luma Ultra</string>
+    <string name="whats_new_luma_ultra_6dof_body">With the Glasses Bridge installed, the Luma Ultra gets head tracking and starts in Space locked, so windows stay put as you move.</string>
+    <string name="whats_new_luma_ultra_6dof_tried">Worked for a Luma Ultra tester in a test build. Not tried on the release yet.</string>
+    <string name="whats_new_immersive_recenter_title">Recenter finds the Immersive window</string>
+    <string name="whats_new_immersive_recenter_body">With Immersive on, Recenter now turns to the movie window instead of the middle of all your windows.</string>
+    <string name="whats_new_immersive_recenter_tried">Reported with a VITURE Luma Ultra. Not tried on glasses yet.</string>
+    <string name="whats_new_hand_scroll_windows_title">Slide through windows with your hand</string>
+    <string name="whats_new_hand_scroll_windows_body">With hand tracking on, pinch empty space and drag sideways to turn the view and move through your floating windows.</string>
+    <string name="whats_new_hand_scroll_windows_tried">Requested by John Davis. Not tried on glasses yet.</string>
+    <string name="whats_new_peace_tilt_scroll_title">Tilt a peace sign to scroll through windows</string>
+    <string name="whats_new_peace_tilt_scroll_body">With hand tracking on, hold up a peace sign and tilt your two fingers left or right to glide through your floating windows from anywhere in view.</string>
+    <string name="whats_new_peace_tilt_scroll_tried">Following up on John Davis\'s request. Not tried on glasses yet.</string>
+    <string name="whats_new_recalibrate_glasses_title">Recalibrate glasses on demand, and per-pair VITURE calibration</string>
+    <string name="whats_new_recalibrate_glasses_body">A new Recalibrate glasses button in Head tracking settings clears saved drift and level data and prompts a flat-surface rest. Each VITURE model now keeps its own calibration, and toggling experimental VITURE tracking takes effect straight away.</string>
+    <string name="whats_new_recalibrate_glasses_tried">Requested by Vladyslav Kalinichenko. Not tried on glasses yet.</string>
+    <string name="whats_new_dex_mouse_capture_title">Physical mouse stays captured in DeX</string>
+    <string name="whats_new_dex_mouse_capture_body">Clicking a window with a Bluetooth or USB mouse now keeps pointer capture active so DeX\'s arrow and taskbar stay hidden and Ctrl+Alt shortcuts keep working, while hardware keyboard typing still goes to the focused window.</string>
+    <string name="whats_new_dex_mouse_capture_tried">Reported by Vladyslav Kalinichenko. Not tried on glasses yet.</string>
+    <string name="whats_new_living_wallpapers_title">Wallpapers that move and surround you</string>
+    <string name="whats_new_living_wallpapers_body">The Space\'s wallpapers have been redrawn with drifting clouds, a living aurora and more depth. Above the clouds, Moonlit sea and Silk are new. If your phone gets warm, turn Motion off on the Wallpaper screen.</string>
+    <string name="whats_new_living_wallpapers_tried">Tried on an XREAL Aura with a Galaxy Z Flip 7</string>
+    <string name="whats_new_new_look_title">A new look for the Control Center, launcher, trackpad and Menu</string>
+    <string name="whats_new_new_look_body">The Control Center lights up what is on, the launcher has bigger icons, and the trackpad glows near your fingers. The trackpad\'s Menu has real switches and pictures for each window layout.</string>
+    <string name="whats_new_new_look_tried">Tried on an XREAL Aura with a Galaxy Z Flip 7</string>
+    <string name="whats_new_spatial_keyboard_title">A keyboard in your glasses</string>
+    <string name="whats_new_spatial_keyboard_body">Type with the cursor, the Spatial Mouse or your hands instead of on the phone. Drag its corner to resize it. Turn it on from the Control Center or the Menu, and it comes back whenever you tap a text field.</string>
+    <string name="whats_new_spatial_keyboard_tried">Suggested by John Davis. Tried on an XREAL Aura with a Galaxy Z Flip 7.</string>
+    <string name="whats_new_ai_3d_title">AI 3D for flat pictures and videos (experimental)</string>
+    <string name="whats_new_ai_3d_body">Gives one window at a time depth. Press the AI button above the window, with the glasses in 3D. The phone works hard and can get warm.</string>
+    <string name="whats_new_ai_3d_tried">Built on MUYYUM\'s work. Tried on an XREAL Aura with a Galaxy Z Flip 7.</string>
+    <string name="whats_new_immersive_flat_title">Immersive can stay flat</string>
+    <string name="whats_new_immersive_flat_body">Turn on Flat screen in Immersive in the Menu and the big window opens flat every time. The glow round it is gone too.</string>
+    <string name="whats_new_immersive_flat_tried">Suggested by John Davis. Tried on an XREAL Aura with a Galaxy Z Flip 7.</string>
+    <string name="whats_new_settings_look_title">Every Settings screen redone</string>
+    <string name="whats_new_settings_look_body">Settings are sorted into short groups with the new look, and Spatial windows shows your window glow as you change it.</string>
+    <string name="whats_new_settings_look_tried">Tried on an XREAL Aura with a Galaxy Z Flip 7</string>
+    <string name="whats_new_wallpaper_load_title">Moving wallpapers go easy on slower phones</string>
+    <string name="whats_new_wallpaper_load_body">A wallpaper too heavy for your phone now becomes a still picture, so your windows stay smooth. The Wallpaper screen tells you when.</string>
+    <string name="whats_new_wallpaper_load_tried">Reported by Crr66 on a Galaxy S20. Not tried on that phone yet.</string>
+    <string name="whats_new_mirror_full_screen_title">Full screen on phones that only mirror</string>
+    <string name="whats_new_mirror_full_screen_body">Full screen now keeps the app\'s window open and fills your view with it. Pocket XR also tells you when its helper needs starting.</string>
+    <string name="whats_new_mirror_full_screen_tried">Found in Anton Kravchenko\'s logs from a vivo phone. Not tried on glasses yet.</string>
+    <string name="whats_new_folded_flip_title">Folded Flip phones stay in the Space</string>
+    <string name="whats_new_folded_flip_body">On a folded phone that only mirrors, opening an app no longer sends the glasses back to mirroring. If head tracking needs USB access, there is now a button for it.</string>
+    <string name="whats_new_folded_flip_tried">Reported by a Galaxy Z Flip 6 tester. Not tried on that phone yet.</string>
+    <string name="whats_new_replug_shake_title">Windows should no longer shake after a replug</string>
+    <string name="whats_new_replug_shake_body">Unplugging your glasses and plugging them in again could leave every window shaking hard. They should now hold still.</string>
+    <string name="whats_new_replug_shake_tried">The window stayed still on an XREAL Aura with a Galaxy Z Flip 7 in a test build. Not tried on other glasses.</string>
+    <string name="whats_new_side_cameras_title">Side cameras for hands on the VITURE Luma Ultra</string>
+    <string name="whats_new_side_cameras_body">On the Hands screen you can now read your hands from the left or right side camera. It needs Pocket XR Glasses Bridge 0.3.0.</string>
+    <string name="whats_new_side_cameras_tried">Tried by a tester with a VITURE Luma Ultra and a Galaxy S23 Ultra.</string>
+    <string name="whats_new_hand_scroll_title">Steadier scrolling with your hand</string>
+    <string name="whats_new_hand_scroll_body">Letting go of a scroll could throw the page to the top or bottom. That should happen less, but scrolling can still be uneven.</string>
+    <string name="whats_new_hand_scroll_tried">A tester with a VITURE Luma Ultra found it better, but still jerky with a few jumps.</string>
+    <string name="whats_new_wallpaper_kept_title">Switch wallpapers faster</string>
+    <string name="whats_new_wallpaper_kept_body">A finished scene is kept for a few minutes in case you switch back. While your phone makes a new one, a line under the view shows how far it has got.</string>
+    <string name="whats_new_wallpaper_kept_tried">Asked for by a VITURE Luma tester with a Galaxy S20. Not tried on a phone yet.</string>
+    <string name="whats_new_pc_screen_stays_title">PC screens stay open when windows resize</string>
+    <string name="whats_new_pc_screen_stays_body">On phones that lock when a window changes size, a PC screen closed by itself. It should now stay open.</string>
+    <string name="whats_new_pc_screen_stays_tried">Found in logs from a vivo phone. Not tried on that phone yet.</string>
+    <string name="whats_new_wallpaper_first_look_title">Wallpapers show at once</string>
+    <string name="whats_new_wallpaper_first_look_body">A moving scene takes a while to get ready on some phones. A picture of it now shows until then.</string>
+    <string name="whats_new_wallpaper_first_look_tried">Asked for by a VITURE Luma tester with a Galaxy S20. Not tried on a phone yet.</string>
+    <string name="whats_new_pairing_code_closed_title">Help when a pairing code closes</string>
+    <string name="whats_new_pairing_code_closed_body">Android closes the pairing code when you leave its page. Helper setup now tells you when that happened, and to type the code into the notification.</string>
+    <string name="whats_new_pairing_code_closed_tried">Found in logs from a Galaxy S23 Ultra. Not tried on a phone yet.</string>
+    <string name="whats_new_protected_video_dex_title">What to do when a video is black</string>
+    <string name="whats_new_protected_video_dex_body">On a phone with Samsung DeX, Pocket XR now says to turn DeX on for apps like Disney+ and Plex. It used to say your phone can\'t show them.</string>
+    <string name="whats_new_protected_video_dex_tried">Reported from a Galaxy S24+. Not tried on that phone yet.</string>
+    <string name="whats_new_one_usb_network_title">Head tracking on more XREAL One glasses</string>
+    <string name="whats_new_one_usb_network_body">Some One glasses start with their USB network off, so the windows turned with your head. Pocket XR now asks them to turn it on each time you plug them in. Allow USB access when Android asks.</string>
+    <string name="whats_new_one_usb_network_tried">Worked in a test build for a tester with a Pixel 9 Pro and a One. Asking on every plug-in is not tried on glasses yet.</string>
+    <string name="whats_new_new_phone_helper_title">Helper setup starts at the right step</string>
+    <string name="whats_new_new_phone_helper_body">On a phone where Developer options were never turned on, setup skipped that step and got stuck at pairing. It should now open the page with Build number first.</string>
+    <string name="whats_new_new_phone_helper_tried">Found in logs from an XREAL Beam Pro. Not tried on a phone yet.</string>
+    <string name="whats_new_xbx_3d_title">3D on the XREAL XBX A01+</string>
+    <string name="whats_new_xbx_3d_body">The 3D button now switches these glasses to 3D, so each eye gets its own picture. They go back to 2D when the Space closes.</string>
+    <string name="whats_new_xbx_3d_tried">Tried by a tester with a Galaxy Z Flip 6 and the XBX A01+. Not tried on the A01 yet.</string>
+    <string name="whats_new_menu_text_title">The Menu shows all of its text</string>
+    <string name="whats_new_menu_text_body">The top of the phone\'s Menu and its buttons should no longer cut off text in Russian, German or at a larger text size.</string>
+    <string name="whats_new_menu_text_tried">Reported by Anton Kravchenko. Not tried on a phone yet.</string>
+    <string name="whats_new_save_logs_title">Save logs to Downloads</string>
+    <string name="whats_new_save_logs_body">If sending logs doesn\'t work, you can now save them to your phone\'s Downloads folder. It\'s next to Send logs.</string>
+    <string name="whats_new_save_logs_tried">For a tester whose logs would not save to Google Drive. Not tried on a phone yet.</string>
+    <string name="whats_new_back_choices_title">All three choices when you go back</string>
+    <string name="whats_new_back_choices_body">When Back might close an app, the question should now show all of its text and its Close window button.</string>
+    <string name="whats_new_back_choices_tried">Found in a video from Anton Kravchenko. Not tried on glasses yet.</string>
+    <string name="whats_new_wide_view_text_title">Text the wrong size after Wide view</string>
+    <string name="whats_new_wide_view_text_body">Some apps, like YouTube, may keep the wrong text size after Wide view. Press the round arrow above the window to start the app again.</string>
+    <string name="whats_new_wide_view_text_tried">Found in a video from Anton Kravchenko. The cause isn\'t proven. Not tried on a phone yet.</string>
+    <string name="whats_new_fewer_crashes_title">Fewer crashes and freezes</string>
+    <string name="whats_new_fewer_crashes_body">Some notifications on Android 17, and closing a PC screen, could make Pocket XR close. That should no longer happen.</string>
+    <string name="whats_new_fewer_crashes_tried">From Google Play\'s crash reports. Not tried on a phone yet.</string>
+    <string name="whats_new_resize_lock_title">Phones that lock on a size change</string>
+    <string name="whats_new_resize_lock_body">On some phones, changing a window\'s size locked the phone. Pocket XR now moves the app to a new display there, which should stop it.</string>
+    <string name="whats_new_resize_lock_tried">Reported by Anton Kravchenko with a vivo phone. Not tried on a phone yet.</string>
+    <string name="whats_new_helper_restart_title">Windows fill again after you unlock the phone</string>
+    <string name="whats_new_helper_restart_body">The Pocket XR helper could stop when the phone was locked or unlocked, and app windows stayed empty. It should now start again by itself. If it can\'t, Pocket XR tells you.</string>
+    <string name="whats_new_helper_restart_tried">Reported by a tester with a Galaxy S23 Ultra. Not tried on a phone yet.</string>
+    <string name="whats_new_unlock_from_trackpad_title">Unlock the phone from the trackpad</string>
+    <string name="whats_new_unlock_from_trackpad_body">When the phone is locked, the trackpad now says so and has an Unlock phone button.</string>
+    <string name="whats_new_unlock_from_trackpad_tried">Reported by a tester with a Galaxy S23 Ultra. Not tried on a phone yet.</string>
+    <string name="whats_new_hot_phone_hands_title">Steadier hand cursor on a hot phone</string>
+    <string name="whats_new_hot_phone_hands_body">When the phone gets hot, the hand cursor should move more evenly. A second hand can take about a second to appear then.</string>
+    <string name="whats_new_hot_phone_hands_tried">For John Davis on a Galaxy S20 FE. Not tried on glasses yet.</string>
+    <string name="whats_new_hold_right_click_title">Hold to right click a PC screen</string>
+    <string name="whats_new_hold_right_click_body">Hold a pinch or a finger still on a PC screen for 0.8 seconds. A ring fills up and letting go right clicks. A quick tap still clicks.</string>
+    <string name="whats_new_hold_right_click_tried">Made by Jinx-IV, who tried it on an XREAL Aura with a Windows PC</string>
+    <string name="whats_new_android_11_hands_title">Hand tracking on Android 11</string>
+    <string name="whats_new_android_11_hands_body">Starting hand tracking there used to close Pocket XR. It should now stay open.</string>
+    <string name="whats_new_android_11_hands_tried">Reported by John Davis on a Galaxy S20 FE. Not tried on a phone yet.</string>
+    <string name="whats_new_controller_wake_title">Controllers wake up again on the Aura\'s puck</string>
+    <string name="whats_new_controller_wake_body">Some Bluetooth controllers connected again after sleeping but did nothing. The Pocket XR helper now brings them back.</string>
+    <string name="whats_new_controller_wake_tried">Made by Jinx-IV. Not tried on the puck since our last changes.</string>
+    <string name="whats_new_aura_helper_code_title">Easier helper setup on the Aura\'s puck</string>
+    <string name="whats_new_aura_helper_code_body">Settings opens beside Pocket XR, and you type the pairing code straight into Pocket XR.</string>
+    <string name="whats_new_aura_helper_code_tried">Suggested by Jinx-IV. Not tried on the puck yet.</string>
+    <string name="whats_new_keyboard_under_window_title">Open the keyboard under any window</string>
+    <string name="whats_new_keyboard_under_window_body">The buttons under an app window now include a keyboard. Press it and the keyboard opens there and types into that window. Press again to put it away. Drag its corner to make it much smaller than before.</string>
+    <string name="whats_new_keyboard_under_window_tried">Suggested by John Davis</string>
+    <string name="whats_new_send_logs_email_title">Send logs opens your email app again</string>
+    <string name="whats_new_send_logs_email_body">Your logs are attached and Mike\'s address is filled in. With more than one email app, it asks which to use.</string>
+    <string name="whats_new_send_logs_email_tried">Found by Mike on a Galaxy Z Flip 7</string>
+</resources>

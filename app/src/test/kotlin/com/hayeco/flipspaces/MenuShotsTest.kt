@@ -51,6 +51,7 @@ class MenuShotsTest {
         "spaceActive" to true,
         "windowCount" to 3,
         "focusedTextSize" to Pair("Chrome", 100),
+        "focusedAi3d" to Pair("Chrome", true),
         "focusedSideBySide" to Pair("Chrome", false),
         "focusedSwipeScroll" to Pair("Chrome", false),
         "glassesCheckAvailable" to true,
@@ -65,7 +66,7 @@ class MenuShotsTest {
         val screen = PadScreen(app, host(answers)).apply { openDrawer() }
         val body = PadScreen::class.java.getDeclaredField("drawerBody").apply { isAccessible = true }.get(screen) as ViewGroup
         (body.parent as? ViewGroup)?.removeView(body)
-        val w = (412 * app.resources.displayMetrics.density).toInt()
+        val w = (372 * app.resources.displayMetrics.density).toInt()
         body.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         body.layout(0, 0, body.measuredWidth, body.measuredHeight)
         val bmp = Bitmap.createBitmap(body.measuredWidth, body.measuredHeight, Bitmap.Config.ARGB_8888)

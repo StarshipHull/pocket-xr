@@ -9,6 +9,9 @@
     <string name="wallpaper_aurora">Aurora</string>
     <string name="wallpaper_studio">Estúdio</string>
     <string name="wallpaper_ringed_planet">Planeta com anéis</string>
+    <string name="wallpaper_cloud_sea">Acima das nuvens</string>
+    <string name="wallpaper_moonlit_sea">Mar ao luar</string>
+    <string name="wallpaper_silk">Seda</string>
     <string name="wallpaper_picture">A sua imagem</string>
     <string name="wallpaper_brightness">Brilho: %1$d %%</string>
     <string name="wallpaper_picture_width">Largura da imagem: %1$d°</string>
@@ -25,4 +28,6 @@
     <string name="wallpaper_darken_help">Nos óculos que o permitem, as lentes escurecem para que a cena cubra a divisão. Desligado, vê a divisão através dela.</string>
     <string name="wallpaper_motion">Movimento</string>
     <string name="wallpaper_motion_help">A aurora, as estrelas, as nuvens e a poeira movem-se devagar. Desligado, a cena fica parada.</string>
+    <string name="wallpaper_motion_held">Esta cena é demasiado pesada para o seu telemóvel. Fica parada para manter as janelas fluidas. Desligue e volte a ligar o movimento para tentar de novo.</string>
+    <string name="space_wallpaper_making">A terminar o fundo: %1$d %%</string>
 </resources>

@@ -22,7 +22,9 @@ Everything below is used on the phone only, while you use the feature, and is no
 
 - **Your XR glasses over USB**: their display, motion sensor stream (for head tracking) and camera.
 - **Camera**: the glasses' own camera, for hand tracking. Each frame is processed on the phone to find your hands and
-  then discarded. Frames are never saved or sent. Android also needs this permission before it grants USB access to a
+  then discarded. Frames are never saved or sent. If you choose one of the VITURE Luma Ultra's side cameras for hands,
+  the Pocket XR Glasses Bridge app passes its frames to Pocket XR on the same phone, only while hand tracking runs, and
+  they are treated the same way. Android also needs this permission before it grants USB access to a
   camera device.
 - **Microphone permission**: held only because Android offers "Always open Pocket XR" for USB glasses with a microphone
   only to apps that hold it. Pocket XR never records audio.
@@ -30,8 +32,11 @@ Everything below is used on the phone only, while you use the feature, and is no
 - **Battery, cell signal and Wi-Fi state**, for the status row on the glasses.
 - **Wi-Fi network names and paired Bluetooth devices**, for the Wi-Fi and Bluetooth pages of the Control Center, and to
   switch Wi-Fi or Bluetooth on or off, or forget a network, when you ask.
-- **Shizuku** (optional, installed and started by you): lets Pocket XR act as the phone's shell to create a window for
-  each app on the glasses and run the Control Center's switches. Pocket XR uses it only for those features.
+- **The Pocket XR helper** (optional, set up and started by you): after you pair Pocket XR in Android's Wireless
+  debugging, Pocket XR starts its own helper on the phone, which acts as the phone's shell to create a window for each
+  app on the glasses and run the Control Center's switches. Pocket XR uses it only for those features. The pairing key
+  stays on the phone, encrypted, and the helper stops when the phone restarts. If you already use the Shizuku app,
+  Pocket XR can use it for the same features instead.
 - **Notifications** that Pocket XR itself posts (for example the one that keeps it ready for your glasses).
 
 ## What the Pocket XR add-on accesses

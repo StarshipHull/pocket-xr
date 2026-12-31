@@ -225,8 +225,22 @@ interface IPanelHost {
     String launchFullScreen(int displayId, String packageName, String activityName) = 47;
 
     /**
+     * Unreleased (the spatial keyboard): whether a text field on [displayId] brings up the phone's keyboard, on the phone
+     * ([on], as every window's display starts), or none at all, while the keyboard in the glasses is up. Null when done,
+     * else why not.
+     */
+    String phoneKeyboard(int displayId, boolean on) = 48;
+
+    /**
+     * Unreleased (the spatial keyboard): whether an app on [displayId] asked for a keyboard since [sinceMs] (uptime), from
+     * `dumpsys input_method`: a name of TextFieldProbe.Answer, else why it can't be told. Nothing of the field's text or
+     * hint leaves the service.
+     */
+    String textField(int displayId, long sinceMs) = 49;
+
+    /**
      * Unreleased (neckband3, issue #273): every root task on every display, private ones included, as "displayId<TAB>"
      * then rootTaskLines' line. Null when the shell could not tell.
      */
-    String[] allRootTaskLines() = 48;
+    String[] allRootTaskLines() = 51;
 }
