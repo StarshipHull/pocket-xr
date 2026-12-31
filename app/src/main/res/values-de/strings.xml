@@ -12,6 +12,7 @@
     <string name="space_wifi">WLAN</string>
     <string name="space_bluetooth">Bluetooth</string>
     <string name="space_cc_6dof_unavailable">6DoF, nicht mit dieser Brille</string>
+    <string name="space_cc_6dof_needs_light">6DoF, braucht mehr Licht</string>
     <string name="space_cc_spatial_mouse">Raummaus</string>
     <string name="space_cc_hand_tracking">Hand-Tracking</string>
     <string name="space_cc_cursor_follows_head">Cursor folgt Kopf</string>

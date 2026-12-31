@@ -12,6 +12,7 @@
     <string name="space_wifi">Wi-Fi</string>
     <string name="space_bluetooth">Bluetooth</string>
     <string name="space_cc_6dof_unavailable">6DoF, não nestes óculos</string>
+    <string name="space_cc_6dof_needs_light">6DoF, precisa de mais luz</string>
     <string name="space_cc_spatial_mouse">Mouse espacial</string>
     <string name="space_cc_hand_tracking">Rastreamento de mãos</string>
     <string name="space_cc_cursor_follows_head">Cursor segue a cabeça</string>

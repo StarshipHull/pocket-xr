@@ -12,6 +12,7 @@
     <string name="space_wifi">Wi-Fi</string>
     <string name="space_bluetooth">Bluetooth</string>
     <string name="space_cc_6dof_unavailable">6DoF, 이 글래스는 지원 안 함</string>
+    <string name="space_cc_6dof_needs_light">6DoF, 더 밝은 곳 필요</string>
     <string name="space_cc_spatial_mouse">공간 마우스</string>
     <string name="space_cc_hand_tracking">핸드 트래킹</string>
     <string name="space_cc_cursor_follows_head">커서가 머리를 따라감</string>

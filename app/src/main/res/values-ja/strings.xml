@@ -12,6 +12,7 @@
     <string name="space_wifi">Wi-Fi</string>
     <string name="space_bluetooth">Bluetooth</string>
     <string name="space_cc_6dof_unavailable">6DoF（このグラスは非対応）</string>
+    <string name="space_cc_6dof_needs_light">6DoF（もっと明るい場所で）</string>
     <string name="space_cc_spatial_mouse">空間マウス</string>
     <string name="space_cc_hand_tracking">ハンドトラッキング</string>
     <string name="space_cc_cursor_follows_head">カーソルを頭に追従</string>
