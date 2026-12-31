@@ -23,7 +23,9 @@ the microphone, if you turn it on for a PC screen.
 
 - **Your XR glasses over USB**: their display, motion sensor stream (for head tracking) and camera.
 - **Camera**: the glasses' own camera, for hand tracking. Each frame is processed on the phone to find your hands and
-  then discarded. Frames are never saved or sent. Android also needs this permission before it grants USB access to a
+  then discarded. Frames are never saved or sent. If you choose one of the VITURE Luma Ultra's side cameras for hands,
+  the Pocket XR Glasses Bridge app passes its frames to Pocket XR on the same phone, only while hand tracking runs, and
+  they are treated the same way. Android also needs this permission before it grants USB access to a
   camera device.
 - **Microphone permission**: held only because Android offers "Always open Pocket XR" for USB glasses with a microphone
   only to apps that hold it. Pocket XR records nothing unless you turn on **Microphone** for a PC screen (off by

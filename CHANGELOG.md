@@ -8,6 +8,10 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   glasses or phone hear goes to a Mac with Pocket XR, so a voice app there can hear you. The Mac needs BlackHole, a free
   virtual microphone, and Pocket XR for Mac 0.5.27 or later. Asked for by a tester with an XREAL Aura. A
   first version for testing, not tried on glasses yet.
+- **Windows should no longer shake violently after you unplug the glasses and plug them in again.** Pocket XR could be left
+  reading the glasses' head movement twice, and each window jumped between the two. The old reader now always stops. Found
+  on an XREAL Aura with a Galaxy Z Flip 7, where the window stayed still after replugging in a test build. Not tried on
+  other glasses.
 
 ## 1.9.10: Wallpapers that are kept, and PC screens that stay open
 
