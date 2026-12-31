@@ -37,4 +37,17 @@ class NeckbandProbeTest {
         val composed = NeckbandProbe.composedLines(mapOf("461" to listOf("TrackpadActivity#1", "StatusBar#90")))
         assertEquals(listOf("physical display 461 composes 2 layers: TrackpadActivity#1, StatusBar#90"), composed)
     }
+
+    @Test
+    fun callerPidsAreReadFromTheExitRecords() {
+        val d = listOf("stop com.hayeco.flipspaces due to from pid 18697", null, "crash", "stopped by the user ... from pid 18697")
+        assertEquals(listOf(18697), NeckbandProbe.callerPids(d))
+    }
+
+    @Test
+    fun processLineFindsOnlyThatPid() {
+        val ps = "  PID  PPID USER NAME\n 18697   812 system com.viture.xr\n 186970 1 u0_a1 other\n"
+        assertEquals("18697   812 system com.viture.xr", NeckbandProbe.processLine(ps, 18697))
+        assertEquals(null, NeckbandProbe.processLine(ps, 1869))
+    }
 }

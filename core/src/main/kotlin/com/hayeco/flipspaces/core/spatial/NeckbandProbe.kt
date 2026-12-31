@@ -45,4 +45,16 @@ object NeckbandProbe {
     private fun pick(text: String?, keep: (String) -> Boolean): List<String> =
         text.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() && keep(it) }
             .map { it.take(MAX_LINE) }.distinct().take(MAX_LINES).toList()
+
+    private val FROM_PID = Regex("""from pid (\d+)""")
+
+    /** Test build neckband5 (#273): the callers named in Android's exit records ("stopped by the user ... from pid N"). */
+    fun callerPids(descriptions: List<String?>): List<Int> =
+        descriptions.flatMap { d -> d?.let { FROM_PID.findAll(it).map { m -> m.groupValues[1].toInt() }.toList() }.orEmpty() }.distinct()
+
+    /** Test build neckband5 (#273): the line of `ps -A -o PID,PPID,USER,NAME` for [pid], or null when it is not running. */
+    fun processLine(ps: String?, pid: Int): String? = ps.orEmpty().lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.split(Regex("\\s+")).firstOrNull() == pid.toString() }
+        ?.take(MAX_LINE)
 }

@@ -83,6 +83,40 @@ object MouseRoute {
         return true
     }
 
+    /** Test build neckband5 (#273): one finger on the Space's own window, as a mouse ([TouchAsMouse]). */
+    private val touch = com.hayeco.flipspaces.core.pointer.TouchAsMouse()
+    private val touchLogged = mutableSetOf<String>()
+
+    /**
+     * Test build neckband5 (#273, SpaceWalker mode on a VITURE neckband: the Neckband Remote app's finger touches reached
+     * the Space's window on the glasses' display and were dropped). A touchscreen's finger there moves the Space's pointer
+     * and a tap clicks. True when taken.
+     */
+    fun onSpaceTouch(event: MotionEvent): Boolean {
+        if (!SpaceSession.routesToSpace || isMouse(event)) return false
+        if (!event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) && !event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) return false
+        val device = event.device?.name ?: "device ${event.deviceId}"
+        if (touchLogged.size < 8 && touchLogged.add(device)) {
+            Log.i(TAG, "a touch on the Space's own window (display ${event.displayId}, source 0x${Integer.toHexString(event.source)}, tool ${event.getToolType(0)}, from $device): it moves the Space's pointer, a tap clicks")
+        }
+        val reports = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touch.onDown(event.x, event.y, event.eventTime)
+            MotionEvent.ACTION_MOVE -> touch.onMove(event.x, event.y, event.eventTime)
+            MotionEvent.ACTION_UP -> touch.onUp(event.x, event.y, event.eventTime)
+            MotionEvent.ACTION_CANCEL -> touch.onCancel(event.eventTime)
+            else -> emptyList()
+        }
+        if (reports.isEmpty()) return true
+        // Not [used]: a finger is no mouse, so the hands are not set aside for it.
+        mouse.speed = SpaceSession.padCursorSpeed
+        for (r in reports) {
+            val signals = mouse.report(r)
+            holding = mouse.pressed
+            signals.forEach(::submit)
+        }
+        return true
+    }
+
     /** The mouse let go of mid gesture (the Space closed, the capture lost): a held press is cancelled. */
     fun cancel() {
         main.removeCallbacks(wheelTick)
@@ -126,7 +160,7 @@ object MouseRoute {
      * and [view]'s window has focus the pointer is captured. [view] is made focusable, since captured events go to
      * the focused view.
      */
-    fun attach(view: View) {
+    fun attach(view: View, touchMoves: Boolean = false) {
         views.removeAll { it.get() == null || it.get() === view }
         views += java.lang.ref.WeakReference(view)
         view.pointerIcon = PointerIcon.getSystemIcon(view.context, PointerIcon.TYPE_NULL)
@@ -134,7 +168,7 @@ object MouseRoute {
         view.isFocusableInTouchMode = true
         view.setOnCapturedPointerListener { _, e -> onMotion(e) }
         view.setOnGenericMotionListener { _, e -> onMotion(e) }
-        view.setOnTouchListener { _, e -> onMotion(e) }
+        view.setOnTouchListener { _, e -> onMotion(e) || (touchMoves && onSpaceTouch(e)) }
         val focus = ViewTreeObserver.OnWindowFocusChangeListener { has -> if (has) capture(view) else cancelIfHeld() }
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {

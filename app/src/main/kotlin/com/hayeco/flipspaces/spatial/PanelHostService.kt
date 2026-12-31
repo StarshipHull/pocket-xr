@@ -1225,6 +1225,14 @@ class PanelHostService : IPanelHost.Stub() {
         "unknown: ${describe(e)}"
     }
 
+    /** Test build neckband5 (#273): see IPanelHost.processOf. Runs in the shell's process. */
+    override fun processOf(pid: Int): String = try {
+        com.hayeco.flipspaces.core.spatial.NeckbandProbe.processLine(command("ps", "-A", "-o", "PID,PPID,USER,NAME"), pid)
+            ?: "unknown: no process $pid now"
+    } catch (e: Throwable) {
+        "unknown: ${describe(e)}"
+    }
+
     private fun command(vararg args: String): String {
         val process = ProcessBuilder(args.toList()).redirectErrorStream(true).start()
         val text = process.inputStream.bufferedReader().readText()

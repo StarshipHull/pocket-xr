@@ -249,4 +249,10 @@ interface IPanelHost {
      * every physical screen composes, and which VITURE apps run and hold USB access (NeckbandProbe). Reads only.
      */
     String neckbandProbe() = 50;
+
+    /**
+     * Test build neckband5 (#273): the process with [pid] now, as `ps -A -o PID,PPID,USER,NAME` shows it (the caller
+     * named by a force stop's exit record), or "unknown: ..." when no process has it. Reads only.
+     */
+    String processOf(int pid) = 52;
 }

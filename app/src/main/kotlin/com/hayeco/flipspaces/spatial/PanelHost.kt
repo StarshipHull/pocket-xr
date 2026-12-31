@@ -82,8 +82,8 @@ object PanelHost {
     // 1.6.45: 18, removeTasks; and every service started since 1.2.3 had kept 17 though 1.6.16 to 1.6.44 added calls.
     // Bridge test 11: 19, launchFullScreen.
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
-    // neckband3: 21, allRootTaskLines (51) and neckbandProbe (50).
-    private const val SERVICE_VERSION = 21
+    // neckband3: 21, allRootTaskLines (51) and neckbandProbe (50); neckband5: 22, processOf (52).
+    private const val SERVICE_VERSION = 22
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
@@ -1063,6 +1063,17 @@ object PanelHost {
         reads.execute {
             val reply = service?.let { h ->
                 runCatching { h.neckbandProbe() }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
+            } ?: "unknown: the panel service is not connected"
+            done(reply)
+        }
+    }
+
+    /** Test build neckband5 (#273): the process with [pid] now (see IPanelHost.processOf). */
+    fun processOf(pid: Int, done: (String) -> Unit) {
+        val service = host
+        reads.execute {
+            val reply = service?.let { h ->
+                runCatching { h.processOf(pid) }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
             } ?: "unknown: the panel service is not connected"
             done(reply)
         }
