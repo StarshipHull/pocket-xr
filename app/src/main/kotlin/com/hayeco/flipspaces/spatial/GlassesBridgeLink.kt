@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import com.hayeco.flipspaces.Log
+import com.hayeco.flipspaces.core.ShizukuStatus
 import com.hayeco.flipspaces.core.spatial.BridgeTrust
+import com.hayeco.flipspaces.core.spatial.GlassesHolder
 import com.hayeco.flipspaces.core.spatial.FramerCounts
 import com.hayeco.flipspaces.core.spatial.ImuReport
 import com.hayeco.flipspaces.core.spatial.ImuAxisFit
@@ -16,6 +18,7 @@ import com.hayeco.flipspaces.core.spatial.Quat
 import com.hayeco.flipspaces.core.spatial.SourceYawAlign
 import com.hayeco.flipspaces.core.spatial.Vec3
 import com.hayeco.flipspaces.core.spatial.VitureAxes
+import com.hayeco.flipspaces.platform.ShizukuBridge
 import com.hayeco.pocketxr.bridge.IGlassesBridge
 import com.hayeco.pocketxr.bridge.IGlassesBridgeCallback
 import java.io.IOException
@@ -346,7 +349,7 @@ class GlassesBridgeLink private constructor(
         private const val G = 9.80665f
         const val PACKAGE = "com.hayeco.pocketxr.bridge"
         private const val SERVICE = "com.hayeco.pocketxr.bridge.BridgeService"
-        private const val LINK_PERMISSION = "com.hayeco.pocketxr.bridge.permission.LINK"
+        private const val LINK_PERMISSION = "$PACKAGE.permission.LINK"
 
         /** The most samples one call may carry, and the most batches waiting to be read. */
         private const val MAX_BATCH = 64
@@ -403,6 +406,17 @@ class GlassesBridgeLink private constructor(
 
         @Volatile private var untrustedLogged = false
 
+        /** On a VITURE neckband its own service holds the glasses ([GlassesHolder] has the why). Blocking; needs the shell. */
+        private fun freeGlasses(app: Context) {
+            if (ShizukuBridge.status(app) != ShizukuStatus.READY) return
+            val r = ShizukuBridge.shell(GlassesHolder.freeCommand())
+            when (r.exitCode) {
+                0 -> Log.i(TAG, "the neckband's own service (${GlassesHolder.OWNER}) held the glasses: stopped, so the bridge can open them")
+                GlassesHolder.NOT_RUNNING -> Unit
+                else -> Log.w(TAG, "the neckband's own service (${GlassesHolder.OWNER}) holds the glasses and could not be stopped: exit ${r.exitCode}, ${r.output.trim()}")
+            }
+        }
+
         /** True when the bridge should read [productId]: it is installed with the SDK. Unreleased: the Luma Ultra too, in 6DoF. */
         fun takes(context: Context, productId: Int): Boolean = !unusable && installed(context)
 
@@ -447,6 +461,7 @@ class GlassesBridgeLink private constructor(
                 val link = GlassesBridgeLink(app, connection, bridge, axes, readTimeoutMs, carina, stored) { m ->
                     prefs.edit().putString(KEY_CARINA_MAPPING, m.key()).apply()
                 }
+                freeGlasses(app)
                 val refused = bridge.start(link.callback, IMU_HZ, carina)
                 if (refused != null) {
                     link.closed.set(true)
