@@ -12,6 +12,14 @@ import com.hayeco.flipspaces.core.UiText
  * device, asked for USB access to the microphone, opened its interface 2 and waited for reports that never came.
  */
 object VitureDevices {
+    /**
+     * Unreleased (#273, a Luma Ultra on a Neckband Pro, 30 Dec 2026): whether [product]'s axis layout is known, so the
+     * gravity check never picks another ([GravityAxes]). The Luma Ultra's motion sensor is lined up with its own 6DoF pose
+     * ([ImuAxisFit]) before it gets that far. The Space started while the glasses faced down, the check saved "y front,
+     * z up" over the right layout, and from then on a turn of the head tilted the windows instead.
+     */
+    fun layoutKnown(product: Int?): Boolean = product in FollowDefault.LUMA_ULTRA
+
     /** The VITURE Beast XR Glasses. */
     const val BEAST = 0x1211
 
