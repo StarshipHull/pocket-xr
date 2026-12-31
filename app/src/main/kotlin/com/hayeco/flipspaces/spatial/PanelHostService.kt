@@ -1206,6 +1206,32 @@ class PanelHostService : IPanelHost.Stub() {
         "unknown: ${describe(e)}"
     }
 
+    /** Test build neckband4 (#273): see IPanelHost.neckbandProbe and NeckbandProbe. Runs in the shell's process. */
+    override fun neckbandProbe(): String = try {
+        val probe = com.hayeco.flipspaces.core.spatial.NeckbandProbe
+        val sf = runCatching { dumpsys("SurfaceFlinger") }.getOrNull()
+        probe.report(
+            listOf(
+                "dumpsys display" to probe.displayLines(runCatching { dumpsys("display") }.getOrNull()),
+                "SurfaceFlinger display ids" to runCatching { dumpsys("SurfaceFlinger", "--display-id") }.getOrNull()
+                    .orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.take(com.hayeco.flipspaces.core.spatial.NeckbandProbe.MAX_LINES),
+                "composed on each physical display" to probe.composedLines(sf?.let { SurfaceFlingerLayers.composedLayers(it) }.orEmpty()),
+                "dumpsys usb (VITURE)" to probe.usbLines(runCatching { dumpsys("usb") }.getOrNull()),
+                "running VITURE processes" to probe.vitureLines(runCatching { command("ps", "-A", "-o", "PID,USER,NAME") }.getOrNull()),
+                "VITURE packages" to probe.vitureLines(runCatching { command("pm", "list", "packages") }.getOrNull()),
+            ),
+        )
+    } catch (e: Throwable) {
+        "unknown: ${describe(e)}"
+    }
+
+    private fun command(vararg args: String): String {
+        val process = ProcessBuilder(args.toList()).redirectErrorStream(true).start()
+        val text = process.inputStream.bufferedReader().readText()
+        process.waitFor(5, TimeUnit.SECONDS)
+        return text
+    }
+
     /** 0.5.19: the first exit record of [packageName] (`dumpsys activity exit-info`), trimmed. */
     override fun appShape(displayId: Int): String = try {
         val text = dumpsys("activity", "activities")

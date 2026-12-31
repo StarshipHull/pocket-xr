@@ -83,7 +83,7 @@ object PanelHost {
     // Bridge test 11: 19, launchFullScreen.
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
     // neckband3: 21, allRootTaskLines (51) and neckbandProbe (50).
-    private const val SERVICE_VERSION = 20
+    private const val SERVICE_VERSION = 21
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
@@ -1052,6 +1052,17 @@ object PanelHost {
         reads.execute {
             val reply = service?.let { h ->
                 runCatching { h.presentTimes(SpaceActivity::class.java.name) }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
+            } ?: "unknown: the panel service is not connected"
+            done(reply)
+        }
+    }
+
+    /** Test build neckband4 (#273): the neckband display, layer and USB report (see IPanelHost.neckbandProbe). */
+    fun neckbandProbe(done: (String) -> Unit) {
+        val service = host
+        reads.execute {
+            val reply = service?.let { h ->
+                runCatching { h.neckbandProbe() }.getOrElse { "unknown: ${it.javaClass.simpleName}: ${it.message}" }
             } ?: "unknown: the panel service is not connected"
             done(reply)
         }

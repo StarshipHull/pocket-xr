@@ -1430,8 +1430,22 @@ class SpaceActivity : Activity() {
         }
     }
 
+    /** Test build neckband4 (#273): how many neckband reports this Space has logged (one at the first answer, one 30 s on). */
+    private var neckbandReports = 0
+
+    private val neckbandReport: Runnable = Runnable {
+        if (isFinishing || isDestroyed || neckbandReports >= 2) return@Runnable
+        neckbandReports++
+        val n = neckbandReports
+        PanelHost.neckbandProbe { text ->
+            text.lines().forEach { Log.i(MODE_TAG, "neckband report $n (the Space on display $openedOn): $it") }
+        }
+        if (n < 2) main.postDelayed(neckbandReport, 30_000L)
+    }
+
     private fun onScreenReply(stage: ShowStage, reply: String) {
         if (checkingStage != stage || isFinishing || isDestroyed) return
+        if (neckbandReports == 0) main.post(neckbandReport)
         val kind = OnScreen.kindOf(reply)
         when (val step = showCheck.result(SystemClock.uptimeMillis(), kind)) {
             VisibleCheck.Step.Confirmed -> {

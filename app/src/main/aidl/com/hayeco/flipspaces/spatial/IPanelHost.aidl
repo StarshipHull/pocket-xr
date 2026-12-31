@@ -243,4 +243,10 @@ interface IPanelHost {
      * then rootTaskLines' line. Null when the shell could not tell.
      */
     String[] allRootTaskLines() = 51;
+
+    /**
+     * Test build neckband4 (#273): which logical display each physical screen shows, who owns each display, the layers
+     * every physical screen composes, and which VITURE apps run and hold USB access (NeckbandProbe). Reads only.
+     */
+    String neckbandProbe() = 50;
 }
