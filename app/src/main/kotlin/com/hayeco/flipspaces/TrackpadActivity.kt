@@ -101,7 +101,12 @@ import com.hayeco.flipspaces.spatial.SpaceSession
  */
 open class TrackpadActivity : Activity(), PadHost {
     private val keySink by lazy {
-        KeySink(this, takesMouse = { touchscreen || com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden }) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
+        KeySink(this, takesMouse = { touchscreen || com.hayeco.flipspaces.spatial.NeckbandMirror.mainScreenHidden }) {
+            // Unreleased (issue #273): without a touchscreen the Menu is the only thing on the glasses while it is open, so
+            // Back closes it; the Space, not seen then, does not get it.
+            if (!touchscreen && screen.drawerOpen) screen.closeDrawer()
+            else PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD)
+        }
     }
 
     /**
