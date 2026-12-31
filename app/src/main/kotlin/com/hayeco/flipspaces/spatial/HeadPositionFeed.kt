@@ -48,6 +48,7 @@ object HeadPositionFeed {
                 track.reset()
                 Log.i(TAG, "6DoF source: $from (was ${source ?: "none"})")
                 source = from
+                SixDof.source = true
                 samples = 0
                 unstable = 0
                 rateFromNs = sample.tNs
@@ -95,6 +96,7 @@ object HeadPositionFeed {
             Log.i(TAG, "6DoF source $from stopped after $samples samples, ${track.unsure} unsure, ${track.resumes} eased back")
             track.reset()
             source = null
+            SixDof.source = false
             rateHz = 0
             SixDof.live = false
         }

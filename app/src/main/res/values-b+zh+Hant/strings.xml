@@ -12,6 +12,7 @@
     <string name="space_wifi">Wi-Fi</string>
     <string name="space_bluetooth">Bluetooth</string>
     <string name="space_cc_6dof_unavailable">6DoF：這副眼鏡不支援</string>
+    <string name="space_cc_6dof_needs_light">6DoF：需要更亮的環境</string>
     <string name="space_cc_spatial_mouse">空間滑鼠</string>
     <string name="space_cc_hand_tracking">手部追蹤</string>
     <string name="space_cc_cursor_follows_head">游標跟隨頭部</string>

@@ -238,7 +238,11 @@ internal object ControlCenterPainter {
                 } else if (hot && z.enabled) {
                     glass.fill(c, pill, 26f, white(0.14f))
                 }
-                val sub = if (item.mode == FollowMode.SPACE_LOCKED && !item.mode.available) t(R.string.space_cc_6dof_unavailable) else item.mode.dof
+                val sub = when {
+                    item.mode.needsLight -> t(R.string.space_cc_6dof_needs_light)
+                    !item.mode.available -> t(R.string.space_cc_6dof_unavailable)
+                    else -> item.mode.dof
+                }
                 label(
                     c, item.mode.label, sub, cx, cy, pill.width() - SEGMENT_TEXT_PAD, 23f,
                     if (selected) Color.rgb(16, 19, 27) else white(0.92f * dim), if (selected) Look.ACCENT_DEEP else white(0.56f * dim), centre = true,

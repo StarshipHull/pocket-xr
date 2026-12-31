@@ -496,6 +496,13 @@ enum class FollowMode(private val key: String, private val english: String, val 
     val available: Boolean get() = always || SixDof.live
 
     /**
+     * Unreleased (#273, a Luma Ultra in a dim room, 30 Dec 2026): not [available] yet, but the glasses do have 6DoF: their
+     * cameras cannot make out the room. All 16196 positions of a session came marked unstable, and Space locked said
+     * "not on these glasses"; in a brighter part of the room it was there at once.
+     */
+    val needsLight: Boolean get() = !available && SixDof.source
+
+    /**
      * Unreleased (6DoF): the mode drawn and shown as chosen. Space locked chosen while no 6DoF source is live is Body
      * Anchor until one is; the choice itself is kept, so a source going live (the glasses plugged in, the bridge
      * started) brings Space locked back without a restart.

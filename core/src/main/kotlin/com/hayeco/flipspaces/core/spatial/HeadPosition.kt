@@ -189,6 +189,9 @@ class PositionTrack(
  */
 object SixDof {
     @Volatile var live: Boolean = false
+
+    /** Unreleased (#273): a source is sending positions, reliable or not: these glasses have 6DoF. */
+    @Volatile var source: Boolean = false
 }
 
 /**

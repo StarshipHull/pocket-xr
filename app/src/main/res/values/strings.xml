@@ -20,6 +20,7 @@
 
     <!-- Control Center on the glasses -->
     <string name="space_cc_6dof_unavailable">6DoF, not on these glasses</string>
+    <string name="space_cc_6dof_needs_light">6DoF, needs more light</string>
     <string name="space_cc_spatial_mouse">Spatial Mouse</string>
     <string name="space_cc_hand_tracking">Hand tracking</string>
     <string name="space_cc_cursor_follows_head">Cursor follows head</string>

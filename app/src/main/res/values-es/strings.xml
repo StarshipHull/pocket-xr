@@ -12,6 +12,7 @@
     <string name="space_wifi">Wi-Fi</string>
     <string name="space_bluetooth">Bluetooth</string>
     <string name="space_cc_6dof_unavailable">6DoF, no disponible en estas gafas</string>
+    <string name="space_cc_6dof_needs_light">6DoF, necesita más luz</string>
     <string name="space_cc_spatial_mouse">Ratón espacial</string>
     <string name="space_cc_hand_tracking">Seguimiento de manos</string>
     <string name="space_cc_cursor_follows_head">Cursor sigue la cabeza</string>
