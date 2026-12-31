@@ -84,6 +84,7 @@ object HeadTracker {
     private const val CONNECT_TIMEOUT_MS = 3000
     private const val READ_TIMEOUT_MS = 1000
     private const val NO_REPORT_SECONDS = 4
+    private const val FRESH_NS = 300_000_000L
 
     /**
      * 1.6.84 (Mike, 12-12: the stream went quiet with the glasses still plugged in, then every connect timed out and the
@@ -486,6 +487,13 @@ object HeadTracker {
 
     /** 1.6.78: a static bias is learned lying still on this source, unless the test-only legacy rules run. */
     val learnsStaticBias: Boolean get() = rawGyroSource && !settings.legacyBias
+
+    /**
+     * The glasses are sending head movement now. [renderPose] holds the last pose for some seconds after they stop, which
+     * is right for drawing and wrong for acting on: Mike's Aura went silent tilted over, and two recentres on that pose
+     * turned the windows out of view (31 December 2026).
+     */
+    val fresh: Boolean get() = lastSampleHostNs.let { it != 0L && System.nanoTime() - it < FRESH_NS }
 
     /**
      * 0.5.10: the pose at [presentNs] (System.nanoTime), the time the frame being drawn reaches the
@@ -939,6 +947,7 @@ object HeadTracker {
             }
             val tried = mutableListOf<String>()
             var why: String? = null
+            var silent = false
             for (route in routes) {
                 report(HeadTrackingStatus.Connecting(route.label))
                 val link = try {
@@ -995,12 +1004,14 @@ object HeadTracker {
                 if (ended()) return
                 // A stream that worked starts the backoff over; one that never sent a report does not.
                 if (streamed) backoff.reset()
+                silent = !streamed
                 why = FlipSpacesApp.text(if (streamed) R.string.head_stream_stopped else R.string.head_no_reports)
                 break
             }
             if (why != null) _answer.value = why
-            if (why == null && quietLoss && !quietNoticeShown && _status.value is HeadTrackingStatus.ConnectFailed) {
+            if (quietLoss && !quietNoticeShown && (silent || (why == null && _status.value is HeadTrackingStatus.ConnectFailed))) {
                 // 1.6.84: the stream went quiet and the glasses now refuse connections; only a replug has brought them back.
+                // Unreleased: or they take each connection and send nothing (Mike's Aura, 31 December 2026, for 3 minutes).
                 quietNoticeShown = true
                 val text = FlipSpacesApp.text(R.string.head_glasses_went_quiet)
                 _answer.value = text
@@ -1155,10 +1166,13 @@ object HeadTracker {
             if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED && com.hayeco.flipspaces.core.hands.GlassesUsb.isXreal(device.vendorId)) {
                 synchronized(usbAsk) { usbAsk.unplugged() }
                 _usbAsksSpent.value = false
+                GlassesStart.gone()
+                GlassesNoPicture.over(context)
                 GlassesDisplayControl.usbUnplugged(device.productName ?: "XREAL glasses")
                 XbxStereo.usbUnplugged()
                 return
             }
+            if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED && com.hayeco.flipspaces.core.hands.GlassesUsb.isXreal(device.vendorId)) GlassesStart.seen(context, device.deviceName)
             if (!com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(device.vendorId)) return
             if (!com.hayeco.flipspaces.core.spatial.VitureDevices.carriesImu(device.productId, device.productName)) return
             val name = VitureImuLink.glassesName(device)
