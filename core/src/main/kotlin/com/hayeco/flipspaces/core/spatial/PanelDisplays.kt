@@ -89,11 +89,11 @@ object PanelDisplays {
      * Without MULTIPLE_TASK the app's own task is reused: one in a Pocket XR window moves to [displayId] with its app
      * still running, the way an app already in a window keeps its task ([launchCommand]).
      */
-    fun fullScreenCommand(displayId: Int, packageName: String, activityName: String): List<String> {
+    fun fullScreenCommand(displayId: Int, packageName: String, activityName: String, mode: Int = WINDOWING_MODE_FULLSCREEN): List<String> {
         require(safeName.matches(packageName) && safeName.matches(activityName)) { "Unexpected characters in $packageName/$activityName" }
         return listOf(
             "am", "start", "--user", "current", "--display", displayId.toString(),
-            "--windowingMode", WINDOWING_MODE_FULLSCREEN.toString(),
+            "--windowingMode", mode.toString(),
             "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
             "-f", "0x10200000", // NEW_TASK | RESET_TASK_IF_NEEDED
             "-n", "$packageName/$activityName",
