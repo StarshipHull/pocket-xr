@@ -89,6 +89,12 @@
     <string name="whats_new_folded_flip_title">Los Flip plegados se quedan en el Space</string>
     <string name="whats_new_folded_flip_body">En un teléfono plegado que solo duplica, abrir una app ya no devuelve las gafas a la duplicación. Si el seguimiento de cabeza necesita acceso USB, ahora hay un botón para ello.</string>
     <string name="whats_new_folded_flip_tried">Informado por un tester con un Galaxy Z Flip 6. Aún no probado en ese teléfono.</string>
+    <string name="whats_new_picture_returns_title">La imagen ya no debería desaparecer en 3D</string>
+    <string name="whats_new_picture_returns_body">Cuando las gafas cambiaban entre 2D y 3D, Samsung DeX podía tapar tu Space con su propio fondo. Ahora Pocket XR lo detecta y lo trae de vuelta.</string>
+    <string name="whats_new_picture_returns_tried">Funcionó en unas XREAL Aura con un Galaxy Z Flip 7 en una versión de prueba. No se ha probado en otros teléfonos ni gafas.</string>
+    <string name="whats_new_snapdragon_close_title">Pocket XR debería cerrarse menos en teléfonos Snapdragon</string>
+    <string name="whats_new_snapdragon_close_body">Podía cerrarse solo en algunos teléfonos Samsung recientes con Android 17. Ahora pregunta a Android, y no al controlador gráfico, cuándo está lista cada imagen.</string>
+    <string name="whats_new_snapdragon_close_tried">A partir de los informes de fallos de Google Play. Aún no se ha probado en un teléfono Snapdragon.</string>
     <string name="whats_new_netflix_aura_title">Netflix se ve en las XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Ábrelo desde el launcher. Se abre junto a tus otras ventanas en modo Steady o llena la pantalla de las gafas. Para pulsar dentro de él, activa el servicio de puntero de Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Probado en unas XREAL Aura con un Galaxy Z Flip 7. No se han probado Disney+, Plex, un ratón ni otros teléfonos y gafas.</string>

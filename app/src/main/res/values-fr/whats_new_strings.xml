@@ -89,6 +89,12 @@
     <string name="whats_new_folded_flip_title">Les Flip pliés restent dans le Space</string>
     <string name="whats_new_folded_flip_body">Sur un téléphone plié qui ne fait que dupliquer, ouvrir une app ne renvoie plus les lunettes à la duplication. Si le suivi de la tête a besoin de l\'accès USB, il y a maintenant un bouton pour cela.</string>
     <string name="whats_new_folded_flip_tried">Signalé par un testeur avec un Galaxy Z Flip 6. Pas encore essayé sur ce téléphone.</string>
+    <string name="whats_new_picture_returns_title">L\'image ne devrait plus disparaître en 3D</string>
+    <string name="whats_new_picture_returns_body">Quand les lunettes passaient de la 2D à la 3D ou l\'inverse, Samsung DeX pouvait recouvrir votre Space avec son propre fond. Pocket XR le remarque maintenant et le ramène.</string>
+    <string name="whats_new_picture_returns_tried">A fonctionné sur des XREAL Aura avec un Galaxy Z Flip 7 dans une version de test. Pas essayé sur d\'autres téléphones ou lunettes.</string>
+    <string name="whats_new_snapdragon_close_title">Pocket XR devrait se fermer moins souvent sur les téléphones Snapdragon</string>
+    <string name="whats_new_snapdragon_close_body">Il pouvait se fermer tout seul sur certains téléphones Samsung récents sous Android 17. Il demande maintenant à Android, et non au pilote graphique, quand chaque image est prête.</string>
+    <string name="whats_new_snapdragon_close_tried">D\'après les rapports de plantage de Google Play. Pas encore essayé sur un téléphone Snapdragon.</string>
     <string name="whats_new_netflix_aura_title">Netflix fonctionne sur les XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Ouvrez-le depuis le lanceur. Il s\'ouvre à côté de vos autres fenêtres en mode Steady, ou remplit l\'écran des lunettes. Pour appuyer dedans, activez le service de pointeur Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Essayé sur des XREAL Aura avec un Galaxy Z Flip 7. Disney+, Plex, une souris et d\'autres téléphones et lunettes n\'ont pas été essayés.</string>

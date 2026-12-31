@@ -89,6 +89,12 @@
     <string name="whats_new_folded_flip_title">I Flip chiusi restano nello Space</string>
     <string name="whats_new_folded_flip_body">Su un telefono chiuso che duplica soltanto, aprire un\'app non riporta più gli occhiali alla duplicazione. Se il tracciamento della testa ha bisogno dell\'accesso USB, ora c\'è un pulsante apposito.</string>
     <string name="whats_new_folded_flip_tried">Segnalato da un tester con un Galaxy Z Flip 6. Non ancora provato su quel telefono.</string>
+    <string name="whats_new_picture_returns_title">L\'immagine non dovrebbe più sparire in 3D</string>
+    <string name="whats_new_picture_returns_body">Quando gli occhiali passavano tra 2D e 3D, Samsung DeX poteva coprire il tuo Space con il proprio sfondo. Ora Pocket XR se ne accorge e lo riporta davanti.</string>
+    <string name="whats_new_picture_returns_tried">Ha funzionato su XREAL Aura con un Galaxy Z Flip 7 in una versione di prova. Non provato su altri telefoni o occhiali.</string>
+    <string name="whats_new_snapdragon_close_title">Pocket XR dovrebbe chiudersi meno sui telefoni Snapdragon</string>
+    <string name="whats_new_snapdragon_close_body">Poteva chiudersi da solo su alcuni telefoni Samsung recenti con Android 17. Ora chiede ad Android, e non al driver grafico, quando ogni immagine è pronta.</string>
+    <string name="whats_new_snapdragon_close_tried">Dai report sugli arresti anomali di Google Play. Non ancora provato su un telefono Snapdragon.</string>
     <string name="whats_new_netflix_aura_title">Netflix funziona sugli XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Aprilo dal launcher. Si apre accanto alle altre finestre in modalità Steady, oppure riempie lo schermo degli occhiali. Per premere al suo interno, attiva il servizio puntatore di Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Provato su XREAL Aura con un Galaxy Z Flip 7. Disney+, Plex, un mouse e altri telefoni e occhiali non sono stati provati.</string>

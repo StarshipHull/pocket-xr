@@ -89,6 +89,12 @@
     <string name="whats_new_folded_flip_title">閉じた Flip でも Space のまま</string>
     <string name="whats_new_folded_flip_body">ミラーリングのみのスマホを閉じた状態でアプリを開いても、グラスがミラーリングに戻らなくなりました。ヘッドトラッキングに USB アクセスが必要なときは、専用のボタンが出ます。</string>
     <string name="whats_new_folded_flip_tried">Galaxy Z Flip 6 のテスターからの報告。その機種ではまだ試していません。</string>
+    <string name="whats_new_picture_returns_title">3D で映像が消えることはなくなるはずです</string>
+    <string name="whats_new_picture_returns_body">グラスが 2D と 3D を切り替えるとき、Samsung DeX の背景が Space を隠すことがありました。Pocket XR がそれに気づいて Space を前に戻します。</string>
+    <string name="whats_new_picture_returns_tried">テスト版で、Galaxy Z Flip 7 と XREAL Aura で動作しました。ほかのスマホやグラスでは試していません。</string>
+    <string name="whats_new_snapdragon_close_title">Snapdragon のスマホで Pocket XR が終了しにくくなるはずです</string>
+    <string name="whats_new_snapdragon_close_body">Android 17 の一部の新しい Samsung スマホで、ひとりでに終了することがありました。映像の完成を、グラフィックスドライバーではなく Android に確認するようにしました。</string>
+    <string name="whats_new_snapdragon_close_tried">Google Play のクラッシュレポートから。Snapdragon のスマホではまだ試していません。</string>
     <string name="whats_new_netflix_aura_title">XREAL Aura で Netflix を再生</string>
     <string name="whats_new_netflix_aura_body">ランチャーから開きます。Steady モードでほかのウィンドウの横に開くか、グラスの画面いっぱいに表示されます。中を操作するには、Pocket XR のポインターサービスをオンにしてください。</string>
     <string name="whats_new_netflix_aura_tried">Galaxy Z Flip 7 と XREAL Aura で試しました。Disney+、Plex、マウス、ほかのスマホやグラスでは試していません。</string>

@@ -89,6 +89,12 @@
     <string name="whats_new_folded_flip_title">Сложенные Flip остаются в Space</string>
     <string name="whats_new_folded_flip_body">На сложенном телефоне, который только дублирует экран, открытие приложения больше не возвращает очки к дублированию. Если отслеживанию головы нужен доступ по USB, теперь для этого есть кнопка.</string>
     <string name="whats_new_folded_flip_tried">Сообщил тестер с Galaxy Z Flip 6. На этом телефоне ещё не проверено.</string>
+    <string name="whats_new_picture_returns_title">Изображение больше не должно пропадать в 3D</string>
+    <string name="whats_new_picture_returns_body">Когда очки переключались между 2D и 3D, Samsung DeX мог закрыть ваш Space своим фоном. Теперь Pocket XR замечает это и возвращает его.</string>
+    <string name="whats_new_picture_returns_tried">В тестовой сборке сработало на XREAL Aura с Galaxy Z Flip 7. На других телефонах и очках не проверялось.</string>
+    <string name="whats_new_snapdragon_close_title">Pocket XR должен реже закрываться на телефонах со Snapdragon</string>
+    <string name="whats_new_snapdragon_close_body">Он мог сам закрываться на некоторых новых телефонах Samsung с Android 17. Теперь о готовности каждого кадра он спрашивает Android, а не графический драйвер.</string>
+    <string name="whats_new_snapdragon_close_tried">По отчётам о сбоях Google Play. На телефоне со Snapdragon ещё не проверено.</string>
     <string name="whats_new_netflix_aura_title">Netflix работает на XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Откройте его из лаунчера. Он откроется рядом с другими окнами в режиме Steady или заполнит экран очков. Чтобы нажимать внутри него, включите службу указателя Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Проверено на XREAL Aura с Galaxy Z Flip 7. Disney+, Plex, мышь, другие телефоны и очки не проверялись.</string>

@@ -6,8 +6,12 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 
 - **Your voice can reach a Mac.** A PC screen has a new Microphone setting, off by default. Turn it on, and what the
   glasses or phone hear goes to a Mac with Pocket XR, so a voice app there can hear you. The Mac needs BlackHole, a free
-  virtual microphone, and Pocket XR for Mac 0.5.27 or later. Asked for by a tester with an XREAL Aura. A
-  first version for testing, not tried on glasses yet.
+  virtual microphone, and Pocket XR for Mac 0.5.27 or later. Asked for by a tester with an XREAL Aura, who tried it with
+  the Aura's puck: apps on the Mac heard them with no echo. The voice was choppy at times. Not tried on other glasses or
+  on a phone.
+
+## 1.9.13: the picture comes back, and fewer closes on Snapdragon phones
+
 - **Pocket XR should no longer close by itself on some Snapdragon phones while the Space is open.** Google Play's crash
   reports show it on recent Samsung phones with Android 17, such as the Galaxy S26 Ultra and Z Fold8. The graphics driver
   crashed while Pocket XR asked it when a frame was finished. Pocket XR now asks Android instead. It runs as
@@ -18,8 +22,8 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   left. Pocket XR now notices and brings the Space forward again. Tried on the same Aura and phone: DeX took the Space back
   twice in a short test, and the picture returned within about two seconds both times.
 - **Ready for phones with 16 KB memory pages.** One library, used to pair Pocket XR's helper with your phone, could crash on
-  them. It is now a newer version that is built for them. Starting the helper with it worked on a
-  Galaxy Z Flip 7. Pairing again has not been tried yet.
+  them. It is now a newer version that is built for them. Pairing again and starting the helper
+  worked on a Galaxy Z Flip 7.
 
 ## 1.9.12: Netflix on the XREAL Aura, and wallpapers saved for next time
 
