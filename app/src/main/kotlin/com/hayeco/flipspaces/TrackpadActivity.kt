@@ -102,7 +102,12 @@ import com.hayeco.flipspaces.spatial.SpaceSession
  */
 open class TrackpadActivity : Activity(), PadHost {
     private val keySink by lazy {
-        KeySink(this, takesMouse = { touchscreen || NeckbandMirror.mainScreenHidden }, otherKeys = ::keyToSpace) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
+        KeySink(this, takesMouse = { touchscreen || NeckbandMirror.mainScreenHidden }, otherKeys = ::keyToSpace) {
+            // Unreleased (#273): without a touchscreen the Menu is all the glasses show while it is open, so Back closes it;
+            // the Space, not seen then, does not get it.
+            if (!touchscreen && screen.drawerOpen) screen.closeDrawer()
+            else PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD)
+        }
     }
 
     /**
@@ -578,6 +583,7 @@ open class TrackpadActivity : Activity(), PadHost {
         if (!cover) {
             NeckbandMirror.listeners += mainScreenSeen
             NeckbandMirror.trackpadResumed(this, neckbandPad)
+            MouseRoute.openMenu = { screen.openDrawer() }
         }
         HandInputManager.trackpadOpened(true)
         // The screen-lock overlay: back from the screen going off (a pocket), the pad is locked.
@@ -685,6 +691,7 @@ open class TrackpadActivity : Activity(), PadHost {
         keySink.hide()
         if (!cover) {
             NeckbandMirror.trackpadPaused(neckbandPad)
+            MouseRoute.openMenu = null
             if (gestureTo == Gesture.SPACE) {
                 gestureTo = Gesture.NOBODY
                 MouseRoute.cancel()

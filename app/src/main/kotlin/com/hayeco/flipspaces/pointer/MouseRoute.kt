@@ -83,6 +83,20 @@ object MouseRoute {
         return true
     }
 
+    /** Opens the trackpad's Menu, while the trackpad is in front on the main screen. */
+    var openMenu: (() -> Unit)? = null
+
+    /** The press under way began at this edge of the view: it is the edge's, not the Space's. */
+    private var edgePress: com.hayeco.flipspaces.core.pointer.TrackpadMouse.Edge? = null
+
+    private fun edgeTapped(edge: com.hayeco.flipspaces.core.pointer.TrackpadMouse.Edge) {
+        Log.i(TAG, "a tap at the view's edge: ${edge.name.lowercase()}")
+        when (edge) {
+            com.hayeco.flipspaces.core.pointer.TrackpadMouse.Edge.LAUNCHER -> SpaceSession.send(com.hayeco.flipspaces.spatial.SpaceCommand.ToggleLauncher)
+            com.hayeco.flipspaces.core.pointer.TrackpadMouse.Edge.MENU -> openMenu?.invoke()
+        }
+    }
+
     /**
      * Unreleased (#273): an event on a neckband's main screen while the glasses show the Space alone. The neckband's
      * remote moves an arrow there as a mouse and taps as a finger; nobody sees that screen, so wherever the event is, it
@@ -94,6 +108,14 @@ object MouseRoute {
         if (action == MotionEvent.ACTION_CANCEL) return cancel()
         // The arrow leaving a window as it presses says nothing of where it goes.
         if (action == MotionEvent.ACTION_HOVER_EXIT || action == MotionEvent.ACTION_OUTSIDE) return
+        if (action == MotionEvent.ACTION_DOWN) edgePress = com.hayeco.flipspaces.core.pointer.TrackpadMouse.edge(y)
+        edgePress?.let { edge ->
+            if (action == MotionEvent.ACTION_UP) {
+                edgePress = null
+                if (com.hayeco.flipspaces.core.pointer.TrackpadMouse.edge(y) == edge) edgeTapped(edge)
+            }
+            return
+        }
         val held = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE ||
             action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP
         val scroll = action == MotionEvent.ACTION_SCROLL
@@ -161,6 +183,7 @@ object MouseRoute {
 
     /** The mouse let go of mid gesture (the Space closed, the capture lost): a held press is cancelled. */
     fun cancel() {
+        edgePress = null
         main.removeCallbacks(wheelTick)
         mouse.cancel().forEach(::submit)
         holding = false
