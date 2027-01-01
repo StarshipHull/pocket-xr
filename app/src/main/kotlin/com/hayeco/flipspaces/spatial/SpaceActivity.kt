@@ -1400,6 +1400,9 @@ class SpaceActivity : Activity() {
     /** Unreleased: the Space draws now, so it needs the shell helper even with the phone locked. */
     val running: Boolean get() = spaceRuns
 
+    /** Unreleased (#273): the Space runs on the glasses' own display with no other app over it ([NeckbandMirror]). */
+    val aloneOnGlasses: Boolean get() = spaceRuns && openedOffPhone && !presented && protectedOver == null
+
     /** Unreleased: a presented Space with another app over it on the phone stops and starts with the phone's screen. */
     private val screenWatch = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) =
@@ -2593,6 +2596,27 @@ class SpaceActivity : Activity() {
         )
 
         private var current: java.lang.ref.WeakReference<SpaceActivity>? = null
+
+        /** Keys a window in the Space has down by [keyFromMainScreen]: their release goes the same way. */
+        private val mainScreenKeys = HashSet<Int>()
+
+        /**
+         * Unreleased (#273): a key on a neckband's main screen while the glasses show the Space alone (its remote's arrows):
+         * the window in front has it, or the Space's launcher. True when the Space took it.
+         */
+        fun keyFromMainScreen(event: KeyEvent): Boolean {
+            val space = alive() ?: return false
+            if (event.keyCode in KEPT_KEYS) return false
+            val state = SpaceSession.state.value
+            val toWindow = when (event.action) {
+                KeyEvent.ACTION_DOWN -> !state.launcherOpen && state.focusedPanelId != null && (mainScreenKeys.add(event.keyCode) || true)
+                KeyEvent.ACTION_UP -> mainScreenKeys.remove(event.keyCode)
+                else -> return false
+            }
+            if (!toWindow) return space.dispatchKeyEvent(event)
+            SpaceSession.send(SpaceCommand.PanelKey(event.action, event.keyCode, event.metaState, event.repeatCount, event.downTime))
+            return true
+        }
 
         /** The Space if it is alive on [displayId]: app launches there become panels. */
         fun runningOn(displayId: Int): SpaceActivity? =

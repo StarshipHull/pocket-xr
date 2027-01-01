@@ -64,6 +64,23 @@ class SpatialPointerTest {
     }
 
     @Test
+    fun aPlaceInTheViewReachesEveryEdgeAndClicksThere() {
+        val p = pointer()
+        // Wherever the pointer was, the place alone says where it goes.
+        p.handle(PointerSignal.MoveBy(-250f, 90f), Quat.IDENTITY, layout, pixels)
+        p.handle(PointerSignal.MoveInView(1f, 0f), Quat.IDENTITY, layout, pixels)
+        assertEquals(frustum.horizontalFovDeg / 2f, p.offsetYaw, 1e-3f)
+        assertEquals(frustum.verticalFovDeg / 2f, p.offsetPitch, 1e-3f)
+        p.handle(PointerSignal.MoveInView(0f, 1f), Quat.IDENTITY, layout, pixels)
+        assertEquals(-frustum.horizontalFovDeg / 2f, p.offsetYaw, 1e-3f)
+        assertEquals(-frustum.verticalFovDeg / 2f, p.offsetPitch, 1e-3f)
+        p.handle(PointerSignal.MoveInView(0.5f, 0.5f), Quat.IDENTITY, layout, pixels)
+        assertEquals(1, p.hover?.panel?.id)
+        val down = p.handle(PointerSignal.Down(), Quat.IDENTITY, layout, pixels).filterIsInstance<SpaceAction.Touch>()
+        assertEquals(TouchPhase.DOWN, down.single().phase)
+    }
+
+    @Test
     fun handsAimThroughThePictureOrOnlyClick() {
         val p = pointer()
         p.handle(PointerSignal.MoveTo(1920f, 540f), Quat.IDENTITY, layout, pixels)

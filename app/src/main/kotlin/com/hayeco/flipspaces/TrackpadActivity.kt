@@ -79,6 +79,7 @@ import com.hayeco.flipspaces.pointer.MouseRoute
 import com.hayeco.flipspaces.pointer.PointerHub
 import com.hayeco.flipspaces.spatial.SpaceActivity
 import com.hayeco.flipspaces.spatial.SpaceCommand
+import com.hayeco.flipspaces.spatial.NeckbandMirror
 import com.hayeco.flipspaces.spatial.SpaceSession
 
 /**
@@ -101,7 +102,7 @@ import com.hayeco.flipspaces.spatial.SpaceSession
  */
 open class TrackpadActivity : Activity(), PadHost {
     private val keySink by lazy {
-        KeySink(this, takesMouse = { touchscreen }) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
+        KeySink(this, takesMouse = { touchscreen || NeckbandMirror.mainScreenHidden }, otherKeys = ::keyToSpace) { PointerHub.submit(PointerSignal.Back, HandProviderKind.TRACKPAD) }
     }
 
     /**
@@ -125,6 +126,42 @@ open class TrackpadActivity : Activity(), PadHost {
         keySink.hide()
         updateFocusable()
     }
+
+    /** Unreleased (#273): this trackpad as [NeckbandMirror] asks it. A window of its own (a crash's question) counts too. */
+    private val neckbandPad = object : NeckbandMirror.Pad {
+        override fun needsEyes(): String? = screen.needsEyes ?: if (questionWindow()) "a question over the trackpad" else null
+    }
+
+    private fun questionWindow(): Boolean = android.view.inspector.WindowInspector.getGlobalWindowViews().any { v ->
+        val type = (v.layoutParams as? WindowManager.LayoutParams)?.type
+        type == WindowManager.LayoutParams.TYPE_APPLICATION && v !== keySink.window && v.isShown && v.display?.displayId == display?.displayId
+    }
+
+    /** Unreleased (#273): the neckband's main screen is seen again, or no longer: the mouse and the keys are taken or given back. */
+    private val mainScreenSeen: () -> Unit = {
+        if (!NeckbandMirror.mainScreenHidden) {
+            MouseRoute.cancel()
+            if (gestureTo == Gesture.SPACE) gestureTo = Gesture.NOBODY
+        }
+        keysToSpace.values.toList().forEach { keyToSpace(KeyEvent.changeAction(it, KeyEvent.ACTION_UP)) }
+        keySink.hide()
+        updateFocusable()
+    }
+
+    private val keysToSpace = HashMap<Int, KeyEvent>()
+
+    /** Unreleased (#273): a key with the main screen hidden is the Space's, and its release follows it there. */
+    private fun keyToSpace(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (if (down) !NeckbandMirror.mainScreenHidden else event.keyCode !in keysToSpace) return false
+        val took = com.hayeco.flipspaces.spatial.SpaceActivity.keyFromMainScreen(event)
+        if (!down) keysToSpace.remove(event.keyCode) else if (took) keysToSpace[event.keyCode] = event
+        return took || !down
+    }
+
+    /** Unreleased (#273): a touch belongs to one side from its first event to its last, whatever is hidden meanwhile. */
+    private enum class Gesture { TRACKPAD, SPACE, NOBODY }
+    private var gestureTo = Gesture.TRACKPAD
 
     private val inputDevices = object : android.hardware.input.InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) = refreshTouchscreen()
@@ -538,6 +575,10 @@ open class TrackpadActivity : Activity(), PadHost {
         getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(inputDevices, main)
         refreshTouchscreen()
         updateFocusable()
+        if (!cover) {
+            NeckbandMirror.listeners += mainScreenSeen
+            NeckbandMirror.trackpadResumed(this, neckbandPad)
+        }
         HandInputManager.trackpadOpened(true)
         // The screen-lock overlay: back from the screen going off (a pocket), the pad is locked.
         if (screenWentOff) {
@@ -642,6 +683,14 @@ open class TrackpadActivity : Activity(), PadHost {
         repeatAction = null
         updateSensor()
         keySink.hide()
+        if (!cover) {
+            NeckbandMirror.trackpadPaused(neckbandPad)
+            if (gestureTo == Gesture.SPACE) {
+                gestureTo = Gesture.NOBODY
+                MouseRoute.cancel()
+            }
+            if (NeckbandMirror.listeners.remove(mainScreenSeen)) keysToSpace.values.toList().forEach { keyToSpace(KeyEvent.changeAction(it, KeyEvent.ACTION_UP)) }
+        }
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(inputDevices)
         SpaceSession.activeListeners -= spaceActive
         SpaceSession.dexListeners -= appOverChanged
@@ -683,7 +732,7 @@ open class TrackpadActivity : Activity(), PadHost {
         if (resumed && !typing && PanelFocus.trackpadKeySink(active, appOver)) keySink.show() else keySink.hide()
         // A mouse on the phone moves the Space's pointer while the Space is up (MouseRoute): Android's arrow is hidden over the pad.
         // 1.6.78 (issue #273): not without a touchscreen, where the mouse is the only way to reach the trackpad's buttons.
-        frame.pointerIcon = if (TrackpadMouse.padTakesMouse(active, touchscreen)) {
+        frame.pointerIcon = if (TrackpadMouse.padTakesMouse(active, touchscreen, NeckbandMirror.mainScreenHidden)) {
             android.view.PointerIcon.getSystemIcon(this, android.view.PointerIcon.TYPE_NULL)
         } else null
         val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -717,8 +766,28 @@ open class TrackpadActivity : Activity(), PadHost {
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = padTakesMouse(ev) || super.dispatchGenericMotionEvent(ev)
 
     /** 1.6.78 (issue #273): without a touchscreen the mouse's events on the trackpad stay Android's, for its buttons. */
-    private fun padTakesMouse(ev: MotionEvent): Boolean =
-        TrackpadMouse.padTakesMouse(SpaceSession.routesToSpace, touchscreen) && MouseRoute.onMotion(ev)
+    private fun padTakesMouse(ev: MotionEvent): Boolean {
+        if (touchscreen) return TrackpadMouse.padTakesMouse(SpaceSession.routesToSpace, touchscreen) && MouseRoute.onMotion(ev)
+        val hidden = NeckbandMirror.mainScreenHidden
+        val to = when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> (if (hidden) Gesture.SPACE else Gesture.TRACKPAD).also { gestureTo = it }
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> gestureTo
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> gestureTo.also { gestureTo = Gesture.TRACKPAD }
+            else -> if (hidden) Gesture.SPACE else Gesture.TRACKPAD
+        }
+        if (to == Gesture.SPACE) {
+            // The whole screen the arrow can go over is the whole view; bars still shown at its edges take its events there.
+            val screen = windowManager.currentWindowMetrics
+            val bars = screen.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars())
+            val b = screen.bounds
+            MouseRoute.onHiddenScreen(
+                ev,
+                TrackpadMouse.share(ev.rawX, (b.left + bars.left).toFloat(), (b.right - bars.right - 1).toFloat()),
+                TrackpadMouse.share(ev.rawY, (b.top + bars.top).toFloat(), (b.bottom - bars.bottom - 1).toFloat()),
+            )
+        }
+        return to != Gesture.TRACKPAD
+    }
 
     private fun submit(signal: PointerSignal) {
         PointerHub.submit(signal, HandProviderKind.TRACKPAD)
@@ -2712,10 +2781,13 @@ open class TrackpadActivity : Activity(), PadHost {
  * with it on (Android 16, targetSdk 36) the system calls the window's [OnBackInvokedCallback]
  * instead. Both lead to [onBack].
  */
-private class KeySink(private val activity: Activity, private val takesMouse: () -> Boolean, private val onBack: () -> Unit) {
+private class KeySink(private val activity: Activity, private val takesMouse: () -> Boolean, private val otherKeys: (KeyEvent) -> Boolean, private val onBack: () -> Unit) {
     private val keys = PhoneBack()
     private var view: View? = null
     private var callback: Any? = null
+
+    /** Its window, while it is up. */
+    val window: View? get() = view
 
     fun show() {
         if (view != null) return
@@ -2728,7 +2800,7 @@ private class KeySink(private val activity: Activity, private val takesMouse: ()
                         true
                     }
                     PhoneKeyRoute.CONSUME -> true
-                    PhoneKeyRoute.PASS -> false
+                    PhoneKeyRoute.PASS -> otherKeys(event)
                 }
         }
         v.isFocusable = true
@@ -2745,6 +2817,15 @@ private class KeySink(private val activity: Activity, private val takesMouse: ()
         v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(attached: View) {
                 attached.parent?.requestTransparentRegion(attached)
+                // Unreleased (#273): the taskbar and the status bar would take the remote's taps at the edges while nobody
+                // sees them. This window has the main screen's focus, so it is the one that can hide them; they are back as
+                // soon as it goes.
+                if (NeckbandMirror.mainScreenHidden) attached.post {
+                    attached.windowInsetsController?.let {
+                        it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        it.hide(android.view.WindowInsets.Type.systemBars())
+                    }
+                }
             }
 
             override fun onViewDetachedFromWindow(detached: View) = Unit

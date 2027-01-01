@@ -3825,6 +3825,22 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
 
     val guideOpen: Boolean get() = guide.visibility == View.VISIBLE
 
+    /**
+     * Unreleased (#273): what is open on the trackpad that has to be seen to be used, for the log, or null: on a neckband the
+     * glasses are its only view ([com.hayeco.flipspaces.spatial.NeckbandMirror]).
+     */
+    val needsEyes: String?
+        get() = when {
+            drawerOpen -> "the trackpad's Menu is open"
+            dialogOpen -> "the trackpad asks something"
+            textOpen -> "typing on the trackpad"
+            introOpen || guideOpen -> "the trackpad's guide is open"
+            popup.visibility == View.VISIBLE -> "a list on the trackpad is open"
+            // A note with a button ([showAction]); a plain toast is only missed.
+            toast.visibility == View.VISIBLE && toast.isClickable -> "the trackpad's note has a button"
+            else -> null
+        }
+
     /** Dims the trackpad and labels each button; false where its buttons are not shown (the cover, Game keys). */
     fun showButtonGuide(): Boolean {
         if (cover || gameKeysShown || controllerShown) return false

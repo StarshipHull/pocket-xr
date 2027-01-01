@@ -710,6 +710,8 @@
     <string name="home_developer">開發人員</string>
     <string name="home_plain_display">不使用 DeX 的一般眼鏡顯示 (實驗性)</string>
     <string name="home_plain_display_help">搭配 Shizuku：插上眼鏡時，會在空間使用期間關閉 DeX，讓空間填滿眼鏡畫面。每項變更的設定都會記錄下來，並在空間關閉或拔除眼鏡時還原；如果幾秒內沒有成功，DeX 會恢復，空間會像以前一樣開啟。</string>
+    <string name="home_neckband_screen">在 VITURE 頸環的 Android 模式下顯示 Space（實驗性）</string>
+    <string name="home_neckband_screen_help">使用 Shizuku：Space 開啟時在眼鏡中隱藏頸環自身的螢幕，頸環遙控器可操作 Space。如果離開 Space 後眼鏡仍是黑屏，請重新開啟 Pocket XR。</string>
     <string name="home_channel_glasses_ready">眼鏡就緒</string>
     <string name="home_channel_updates">更新</string>
     <string name="home_check_skip_description">略過眼鏡檢查</string>

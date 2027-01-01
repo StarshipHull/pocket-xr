@@ -1,5 +1,6 @@
 package com.hayeco.flipspaces.core.pointer
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,11 +23,21 @@ class TrackpadMouse1678Test {
         assertFalse(TrackpadMouse.hasTouchscreen(emptyList()))
     }
 
+    @Test fun theArrowsPlaceIsItsShareOfTheScreen() {
+        assertEquals(0f, TrackpadMouse.share(36f, 36f, 1079f), 0f)
+        assertEquals(1f, TrackpadMouse.share(1079f, 36f, 1079f), 0f)
+        assertEquals(0f, TrackpadMouse.share(0f, 36f, 1079f), 0f)
+        assertEquals(0.5f, TrackpadMouse.share(960f, 0f, 1920f), 0f)
+    }
+
     @Test fun thePadTakesTheMouseOnlyWithTheSpaceUpAndATouchscreen() {
         assertTrue(TrackpadMouse.padTakesMouse(spaceUp = true, touchscreen = true))
         // The neckband: a mouse alone, so its arrow and clicks stay Android's on the trackpad's screen.
         assertFalse(TrackpadMouse.padTakesMouse(spaceUp = true, touchscreen = false))
         assertFalse(TrackpadMouse.padTakesMouse(spaceUp = false, touchscreen = true))
         assertFalse(TrackpadMouse.padTakesMouse(spaceUp = false, touchscreen = false))
+        // The glasses show the Space alone: the trackpad's arrow and buttons cannot be seen, so the Space has the mouse.
+        assertTrue(TrackpadMouse.padTakesMouse(spaceUp = true, touchscreen = false, padHidden = true))
+        assertFalse(TrackpadMouse.padTakesMouse(spaceUp = false, touchscreen = false, padHidden = true))
     }
 }

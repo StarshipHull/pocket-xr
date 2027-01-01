@@ -710,6 +710,8 @@
     <string name="home_developer">開発者向け</string>
     <string name="home_plain_display">DeX なしのシンプルなグラス表示（試験運用）</string>
     <string name="home_plain_display_help">Shizuku を使用: 接続時、スペースがグラス全体を使えるように、スペースの使用中は DeX をオフにします。変更した設定はすべて記録され、スペースを閉じるかグラスを外すと元に戻ります。数秒以内にうまくいかない場合は、DeX が戻り、スペースは以前と同じように開きます。</string>
+    <string name="home_neckband_screen">VITURE ネックバンドの Android モードで Space を表示（試験的）</string>
+    <string name="home_neckband_screen_help">Shizuku 使用時：Space を開いている間、ネックバンド自身の画面をグラスで非表示にし、リモコンで Space を操作できます。Space の外でグラスが黒いままの場合は、Pocket XR を開き直してください。</string>
     <string name="home_channel_glasses_ready">グラスの準備完了</string>
     <string name="home_channel_updates">アップデート</string>
     <string name="home_check_skip_description">グラスのチェックをスキップ</string>

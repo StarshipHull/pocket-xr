@@ -710,6 +710,8 @@
     <string name="home_developer">개발자</string>
     <string name="home_plain_display">DeX 없는 일반 글래스 디스플레이(실험 기능)</string>
     <string name="home_plain_display_help">Shizuku 사용 시: 글래스를 연결하면 스페이스가 글래스를 가득 채울 수 있도록 스페이스 세션 동안 DeX를 꺼요. 바뀐 설정은 모두 기록해 두었다가 스페이스를 닫거나 글래스를 뽑으면 되돌려요. 몇 초 안에 작동하지 않으면 DeX가 돌아오고 스페이스는 전처럼 열려요.</string>
+    <string name="home_neckband_screen">VITURE 넥밴드의 Android 모드에서 Space 표시(실험적)</string>
+    <string name="home_neckband_screen_help">Shizuku 사용 시: Space가 열려 있는 동안 넥밴드 자체 화면을 안경에서 숨기고, 리모컨으로 Space를 조작합니다. Space 밖에서 안경이 계속 검은색이면 Pocket XR을 다시 여세요.</string>
     <string name="home_channel_glasses_ready">글래스 준비</string>
     <string name="home_channel_updates">업데이트</string>
     <string name="home_check_skip_description">글래스 확인 건너뛰기</string>

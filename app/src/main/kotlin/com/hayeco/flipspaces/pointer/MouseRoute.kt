@@ -83,6 +83,37 @@ object MouseRoute {
         return true
     }
 
+    /**
+     * Unreleased (#273): an event on a neckband's main screen while the glasses show the Space alone. The neckband's
+     * remote moves an arrow there as a mouse and taps as a finger; nobody sees that screen, so wherever the event is, it
+     * is the Space's: the pointer goes to the same place in the view ([x], [y], 0 to 1) and any touch is a press there.
+     */
+    fun onHiddenScreen(event: MotionEvent, x: Float, y: Float) {
+        if (!SpaceSession.routesToSpace) return cancel()
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_CANCEL) return cancel()
+        // The arrow leaving a window as it presses says nothing of where it goes.
+        if (action == MotionEvent.ACTION_HOVER_EXIT || action == MotionEvent.ACTION_OUTSIDE) return
+        val held = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE ||
+            action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP
+        val scroll = action == MotionEvent.ACTION_SCROLL
+        val signals = mouse.report(
+            MouseReport(
+                buttons = if (held && event.buttonState == 0) MotionEvent.BUTTON_PRIMARY else event.buttonState,
+                wheelV = if (scroll) event.getAxisValue(MotionEvent.AXIS_VSCROLL) else 0f,
+                wheelH = if (scroll) event.getAxisValue(MotionEvent.AXIS_HSCROLL) else 0f,
+                timeMs = event.eventTime,
+            ),
+        )
+        holding = mouse.pressed
+        submit(PointerSignal.MoveInView(x, y))
+        signals.forEach(::submit)
+        if (mouse.scrolling) {
+            main.removeCallbacks(wheelTick)
+            main.postDelayed(wheelTick, mouse.wheelIdleMs)
+        }
+    }
+
     /** Test build neckband5 (#273): one finger on the Space's own window, as a mouse ([TouchAsMouse]). */
     private val touch = com.hayeco.flipspaces.core.pointer.TouchAsMouse()
     private val touchLogged = mutableSetOf<String>()

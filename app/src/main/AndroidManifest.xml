@@ -78,6 +78,8 @@
         <package android:name="com.hayeco.flipspaces.addon" />
         <!-- 1.6.42: the Pocket XR Glasses Bridge (VITURE glasses through VITURE's SDK, a separate Apache-2.0 app). -->
         <package android:name="com.hayeco.pocketxr.bridge" />
+        <!-- Unreleased (#273): a VITURE neckband's own app that draws its main screen over the glasses (NeckbandMirror). -->
+        <package android:name="com.eden.modelserver" />
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>

@@ -122,7 +122,7 @@ class SpaceStore(context: Context) {
         }
         e.remove(KEY_VIEW).remove(KEY_IPD).remove(KEY_HANDS_STEER).remove(KEY_PLAIN_DISPLAY)
             .remove(KEY_SEE_THROUGH).remove(KEY_DEX_FULL_SCREEN).remove(KEY_WINDOW_GLOW)
-            .remove(KEY_WINDOW_GLOW_COLOR).remove(KEY_READABILITY)
+            .remove(KEY_WINDOW_GLOW_COLOR).remove(KEY_READABILITY).remove(KEY_HIDE_NECKBAND_SCREEN)
             .remove(KEY_AI_3D).remove(KEY_AI_3D_APPS).remove(KEY_AI_3D_STRENGTH).remove(KEY_AI_3D_PROCESSOR)
             .remove(KEY_WALLPAPER).remove(KEY_WALLPAPER_BRIGHTNESS).remove(KEY_WALLPAPER_PICTURE_DEG).remove(KEY_WALLPAPER_TURN_DEG)
             .remove(KEY_WALLPAPER_MOTION).remove(KEY_WALLPAPER_DARKEN).remove("wallpaper_brightness").apply()
@@ -397,6 +397,14 @@ class SpaceStore(context: Context) {
             if (value) e.remove(KEY_PLAIN_DISPLAY_GAVE_UP)
             e.apply()
         }
+
+    /**
+     * Unreleased (#273), experimental: hide a VITURE neckband's picture of its main screen while the Space is up, so the Space
+     * is seen in its Android mode ([NeckbandMirror]). Off unless switched on.
+     */
+    var hideNeckbandScreen: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_NECKBAND_SCREEN, false)
+        set(value) = prefs.edit().putBoolean(KEY_HIDE_NECKBAND_SCREEN, value).apply()
 
     /** 1.6.61: the phone build (Build.FINGERPRINT) on which the plain display session cannot work, or null. */
     var plainDisplayGaveUp: String?
@@ -1107,6 +1115,7 @@ class SpaceStore(context: Context) {
         private const val KEY_IPD = "ipd_mm"
         private const val KEY_DEX_FULL_SCREEN = "dex_full_screen"
         private const val KEY_PLAIN_DISPLAY = "plain_display"
+        private const val KEY_HIDE_NECKBAND_SCREEN = "hide_neckband_screen"
         private const val KEY_PLAIN_DISPLAY_GAVE_UP = "plain_display_gave_up"
         private const val KEY_WINDOW_GLOW = "window_glow_122"
         private const val KEY_WINDOW_GLOW_COLOR = "window_glow_color_122"

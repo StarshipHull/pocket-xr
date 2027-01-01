@@ -927,6 +927,8 @@
     <string name="home_developer">Developer</string>
     <string name="home_plain_display">Plain glasses display without DeX (experimental)</string>
     <string name="home_plain_display_help">With Shizuku: on plug-in, DeX is switched off for the Space\'s session so it can fill the glasses. Every setting changed is logged and put back when the Space closes or the glasses unplug; if it does not work within a few seconds, DeX comes back and the Space opens as before.</string>
+    <string name="home_neckband_screen">Show the Space in a VITURE neckband\'s Android mode (experimental)</string>
+    <string name="home_neckband_screen_help">With Shizuku: hides the neckband\'s own screen from the glasses while the Space is up, so its remote works the Space. If the glasses stay black outside the Space, open Pocket XR again.</string>
 
     <!-- Notification channels (GlassesReadyService, UpdateChecker), shown in Android's app notification settings -->
     <string name="home_channel_glasses_ready">Ready for the glasses</string>

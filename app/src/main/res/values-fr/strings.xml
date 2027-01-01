@@ -728,6 +728,8 @@
     <string name="home_developer">Développeur</string>
     <string name="home_plain_display">Écran des lunettes simple sans DeX (expérimental)</string>
     <string name="home_plain_display_help">Avec Shizuku : au branchement, DeX est désactivé pendant la session de l\'Espace pour qu\'il puisse remplir les lunettes. Chaque réglage modifié est noté et rétabli quand l\'Espace se ferme ou que les lunettes sont débranchées ; si cela ne fonctionne pas en quelques secondes, DeX revient et l\'Espace s\'ouvre comme avant.</string>
+    <string name="home_neckband_screen">Afficher le Space en mode Android d\'un neckband VITURE (expérimental)</string>
+    <string name="home_neckband_screen_help">Avec Shizuku : masque l\'écran du neckband dans les lunettes tant que le Space est ouvert ; sa télécommande contrôle alors le Space. Si les lunettes restent noires hors du Space, rouvrez Pocket XR.</string>
     <string name="home_channel_glasses_ready">Prêt pour les lunettes</string>
     <string name="home_channel_updates">Mises à jour</string>
     <string name="home_check_skip_description">Ignorer la vérification des lunettes</string>

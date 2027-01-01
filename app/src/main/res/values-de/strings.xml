@@ -719,6 +719,8 @@
     <string name="home_developer">Entwickler</string>
     <string name="home_plain_display">Einfaches Brillendisplay ohne DeX (experimentell)</string>
     <string name="home_plain_display_help">Mit Shizuku: beim Anschließen wird DeX für die Space-Sitzung ausgeschaltet, damit der Space die Brille ausfüllen kann. Jede geänderte Einstellung wird protokolliert und zurückgesetzt, wenn der Space schließt oder die Brille getrennt wird; klappt es nicht innerhalb weniger Sekunden, kommt DeX zurück und der Space öffnet sich wie zuvor.</string>
+    <string name="home_neckband_screen">Space im Android-Modus eines VITURE-Neckbands zeigen (experimentell)</string>
+    <string name="home_neckband_screen_help">Mit Shizuku: blendet den eigenen Bildschirm des Neckbands in der Brille aus, solange der Space offen ist; seine Fernbedienung steuert dann den Space. Bleibt die Brille außerhalb des Space schwarz, öffne Pocket XR erneut.</string>
     <string name="home_channel_glasses_ready">Bereit für die Brille</string>
     <string name="home_channel_updates">Updates</string>
     <string name="home_check_skip_description">Brillen-Check überspringen</string>
