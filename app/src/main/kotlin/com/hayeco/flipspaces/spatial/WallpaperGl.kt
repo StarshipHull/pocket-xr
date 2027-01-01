@@ -5,6 +5,7 @@ import android.content.Context
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import com.hayeco.flipspaces.core.spatial.Mat4
+import com.hayeco.flipspaces.core.spatial.SceneFile
 import com.hayeco.flipspaces.core.spatial.Vec3
 import com.hayeco.flipspaces.core.spatial.Wallpaper
 import com.hayeco.flipspaces.core.spatial.WallpaperLoad
@@ -82,6 +83,10 @@ class WallpaperGl(private val context: Context) {
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
 
+    /** Unreleased ([WallpaperStore]): the scene being read back from its file, or, once made, being written to it. */
+    private var restorer: WallpaperStore.Restorer? = null
+    private var saver: WallpaperStore.Saver? = null
+
     /** The furthest [makingPercent] has said for this scene, so it never goes back when the scene turns out too heavy to move. */
     private var saidPercent = 0
 
@@ -143,12 +148,16 @@ class WallpaperGl(private val context: Context) {
         firstShown = false
         shown = null
         shelf.forget()
+        restorer?.cancel()
+        restorer = null
+        saver?.forget()
+        saver = null
     }
 
     /** How far this phone has got with a scene that isn't ready yet, or null: nothing is being made, or it only just began. */
     fun makingPercent(nowMs: Long): Int? {
         val clock = living ?: return null
-        if (shownMs != 0L || liveProg == 0 || nowMs - bakeStartMs < WallpaperProgress.QUIET_MS) return null
+        if (shownMs != 0L || liveProg == 0 || restorer != null || nowMs - bakeStartMs < WallpaperProgress.QUIET_MS) return null
         val pictures = if (wantStill) 1 else 2
         val made = if (clock.ready) 1.0 else clock.rowsMade.toDouble() / (pictures * Wallpaper.Live.LIVING_H)
         val now = WallpaperProgress.percent(bakedRows.toDouble() / Wallpaper.Live.SKY_H, made, stillRows.toDouble() / Wallpaper.Live.SKY_H, wantStill && !stillFailed)
@@ -191,7 +200,13 @@ class WallpaperGl(private val context: Context) {
         val now = android.os.SystemClock.uptimeMillis()
         val dt = (now - steppedMs) / 1000f
         steppedMs = now
-        if (shownMs != 0L) load.onFrame(now, refreshMs)
+        restorer?.let { r ->
+            restore(r, l, clock, now)
+            return
+        }
+        // While it is saved its frames say nothing of what the scene itself costs.
+        saver?.let { if (!it.step(clock)) saver = null }
+        if (shownMs != 0L && saver == null) load.onFrame(now, refreshMs)
         if (!wantStill && load.tooHeavy != null) {
             wantStill = true
             WallpaperLoader.hold(l.scene)
@@ -228,7 +243,76 @@ class WallpaperGl(private val context: Context) {
             line = shown?.line + "; ready in ${now - bakeStartMs} ms (still ${Wallpaper.Live.SKY_W}x${Wallpaper.Live.SKY_H}" +
                 (if (wasReady) ")" else ", living ${Wallpaper.Live.LIVING_W}x${Wallpaper.Live.LIVING_H} every ${l.scene.livingS} s)") +
                 if (err != GLES30.GL_NO_ERROR) ", GL error 0x${Integer.toHexString(err)}" else ""
+            if (err == GLES30.GL_NO_ERROR) save(l, now)
         }
+    }
+
+    /** The scene just finished goes to its file, if making it took long enough to be worth that. */
+    private fun save(l: WallpaperLoader.Loaded.Painted, now: Long) {
+        if (now - bakeStartMs < SceneFile.WORTH_MS) return
+        saver?.cancel()
+        saver = l.store.Saver(l.scene, l.sources.key, stillShown) { part ->
+            when (part) {
+                SceneFile.Part.STILL -> readable(stillTex)
+                SceneFile.Part.SKY -> readable(skyTex)
+                // As they were made first: layers n and n + 1, n the moment the scene starts at ([Wallpaper.LivingLayer]).
+                SceneFile.Part.LIVING_FIRST -> readable(livingTex, Wallpaper.LivingLayer(l.scene.livingS).firstLayer)
+                SceneFile.Part.LIVING_SECOND -> readable(livingTex, Wallpaper.LivingLayer(l.scene.livingS).secondLayer)
+            }
+        }
+    }
+
+    private fun readable(tex: Int) = GLES30.glFramebufferTexture2D(GLES30.GL_READ_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tex, 0)
+
+    private fun readable(tex: Int, layer: Int) = GLES30.glFramebufferTextureLayer(GLES30.GL_READ_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, tex, 0, layer)
+
+    /** The next band from the scene's file into its picture. The file missing or damaged, the scene is made as before. */
+    private fun restore(r: WallpaperStore.Restorer, l: WallpaperLoader.Loaded.Painted, clock: Wallpaper.LivingLayer, now: Long) {
+        when (r.step { band, pixels -> fill(band, pixels, clock) }) {
+            WallpaperStore.Step.READING -> Unit
+            WallpaperStore.Step.FAILED -> {
+                restorer = null
+                if (stillTex != 0) GlKit.deleteTexture(stillTex)
+                stillTex = 0
+                bakeStartMs = now
+                r.why?.let { com.hayeco.flipspaces.Log.i("FlipSpaces/Space", "wallpaper: ${l.scene.key}'s file not used, made again: $it") }
+            }
+            WallpaperStore.Step.DONE -> {
+                restorer = null
+                if (stillTex != 0) {
+                    freeMoving()
+                    stillShown = true
+                } else {
+                    bakedRows = Wallpaper.Live.SKY_H
+                    clock.restored()
+                }
+                shownMs = now
+                freeFirst()
+                val err = GLES30.glGetError()
+                line = l.line + "; read from storage in ${r.tookMs} ms" + (if (stillShown) " as its still picture" else "") +
+                    if (err != GLES30.GL_NO_ERROR) ", GL error 0x${Integer.toHexString(err)}" else ""
+            }
+        }
+    }
+
+    private fun fill(band: SceneFile.Band, pixels: ByteBuffer, clock: Wallpaper.LivingLayer) {
+        val p = band.part
+        val layer = when (p) {
+            SceneFile.Part.LIVING_FIRST -> clock.firstLayer
+            SceneFile.Part.LIVING_SECOND -> clock.secondLayer
+            else -> -1
+        }
+        if (layer >= 0) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, livingTex)
+            GLES30.glTexSubImage3D(GLES30.GL_TEXTURE_2D_ARRAY, 0, 0, band.row, layer, p.w, band.rows, 1, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, pixels)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            return
+        }
+        val still = p == SceneFile.Part.STILL
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (still) stillTex else skyTex)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, band.row, p.w, band.rows, GLES30.GL_RGBA, if (still) GLES30.GL_UNSIGNED_INT_2_10_10_10_REV else GLES30.GL_HALF_FLOAT, pixels)
     }
 
     /**
@@ -276,6 +360,7 @@ class WallpaperGl(private val context: Context) {
         line = l.line + "; shown as a still picture ${w}x$h, too heavy for this phone to move" +
             (load.tooHeavy?.let { ": $it" } ?: " (found before)") + "; ready in ${now - bakeStartMs} ms" +
             if (err != GLES30.GL_NO_ERROR) ", GL error 0x${Integer.toHexString(err)}" else ""
+        if (err == GLES30.GL_NO_ERROR) save(l, now)
     }
 
     /**
@@ -532,6 +617,11 @@ class WallpaperGl(private val context: Context) {
             steppedMs = bakeStartMs
             shownMs = 0L
             showFirst(src)
+            if (wantStill) {
+                if (stillProg == 0) stillProg = link(src.liveVertex, src.still).also(::units)
+                stillTex = target(Wallpaper.Live.SKY_W, Wallpaper.Live.SKY_H, GLES30.GL_RGB10_A2)
+            }
+            restorer = l.store.Restorer(l.scene, src.key, wantStill)
             "${l.line}; compiled in ${bakeStartMs - start} ms, baking" + if (firstTex != 0) ", its first picture shown until then" else ""
         } catch (e: Exception) {
             freeLive()
@@ -636,6 +726,7 @@ class WallpaperGl(private val context: Context) {
             return false
         }
         freeFirst()
+        stopStorage()
         val f = Finished(
             intArrayOf(liveProg, bakeSkyProg, livingProg, stillProg, bakeStillProg), intArrayOf(skyTex, ridgeTex, livingTex, stillTex), bakeFbo, living, load,
             intArrayOf(lUinvTop, lUinvBottom, lUrowBlend, lUgain, lUtime, lUlive, lUeye, bakeUtime, bakedRows), stillShown, stillFailed, wantStill,
@@ -707,8 +798,17 @@ class WallpaperGl(private val context: Context) {
         if (f.fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(f.fbo), 0)
     }
 
+    /** Before any of the scene's pictures leave the fields: nothing reads or fills them any more. */
+    private fun stopStorage() {
+        restorer?.cancel()
+        restorer = null
+        saver?.cancel()
+        saver = null
+    }
+
     /** The scene gone, moving or still (the noise texture stays for the next one). */
     private fun freeLive() {
+        stopStorage()
         freeMoving()
         freeStill()
         freeFirst()
@@ -731,6 +831,7 @@ class WallpaperGl(private val context: Context) {
 
     /** What the moving scene needs gone: its programs, textures and framebuffer. */
     private fun freeMoving() {
+        stopStorage()
         for (p in listOf(liveProg, bakeSkyProg, livingProg)) if (p != 0) GLES30.glDeleteProgram(p)
         livingProg = 0
         living = null

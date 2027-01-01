@@ -84,6 +84,11 @@ class PcScreenStore(context: Context, val slot: Int = 0) {
         get() = prefs.getBoolean(KEY_CLIPBOARD, true)
         set(value) = prefs.edit().putBoolean(KEY_CLIPBOARD, value).apply()
 
+    /** Unreleased: the microphone sent to a Mac with Pocket XR while streaming ([PcScreenMicrophone]). Off until turned on. */
+    var microphone: Boolean
+        get() = prefs.getBoolean(KEY_MICROPHONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_MICROPHONE, value).apply()
+
     /** The stream's numbers on the screen (frame rate, network, decode). */
     var stats: Boolean
         get() = prefs.getBoolean(KEY_STATS, false)
@@ -180,6 +185,7 @@ class PcScreenStore(context: Context, val slot: Int = 0) {
         private const val KEY_MOUSE = "mouse"
         private const val KEY_PRECISE = "precise"
         private const val KEY_CLIPBOARD = "clipboard"
+        private const val KEY_MICROPHONE = "microphone"
         private const val KEY_STATS = "stats"
         private const val KEY_CODEC = "codec"
         private const val KEY_ID = "unique_id"

@@ -240,6 +240,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         streamW = s.streamW
         streamH = s.streamH
         shapedToWindow = s.shapedToWindow
+        micOffer = s.micOffer
         wantStream = true
         sessionStarted = true
         streaming = true
@@ -250,6 +251,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         Log.i(TAG, "the Space came back: carrying on the held stream, no reconnect")
         PcScreenSurfaces.current?.takeIf { it.isValid }?.let { moveDecoder(it, "the Space's panel") }
         startClipboard()
+        startMicrophone()
     }
 
     /**
@@ -623,6 +625,13 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         ) {
             store.sound = PcScreenStore.SOUNDS[it]; fillPicture(box)
         }))
+        // Unreleased: the glasses' or phone's microphone, for apps on a Mac. The permission is asked for as it is turned on.
+        box.addView(kit.setting(getString(R.string.pc_screen_microphone), kit.segmented(listOf(off, on), if (store.microphone) 1 else 0) {
+            store.microphone = it == 1
+            if (store.microphone && !PcScreenMicrophone.allowed(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), ASK_MICROPHONE)
+            fillPicture(box)
+        }))
+        box.addView(kit.text(getString(R.string.pc_screen_microphone_help), com.hayeco.flipspaces.core.Look.TYPE_CAPTION, com.hayeco.flipspaces.core.Look.INK_2), fullWidth(4f))
         box.addView(kit.setting(getString(R.string.pc_screen_mouse), kit.segmented(
             listOf(auto, getString(R.string.pc_screen_mouse_exact), getString(R.string.pc_screen_mouse_moves)), PcScreenStore.MOUSES.indexOf(store.mouse),
         ) {
@@ -897,6 +906,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
                     main.post { addressField.setText(home) }
                     return@Thread
                 }
+                micOffer = xml(info, PcScreenMicrophone.TAG_NAME)
                 xml(info, "Permission")?.toLongOrNull()?.let { perm ->
                     Log.i(TAG, "permission 0x${java.lang.Long.toHexString(perm)}")
                     if (perm and PERMS_NEEDED != PERMS_NEEDED) {
@@ -1172,7 +1182,11 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         clip?.stop()
         clip = null
         runCatching { java.io.File(filesDir, "pc_screen_stats_${slot + 1}").delete() }
-        connection?.let { c -> Thread({ c.stop() }, "PcScreen-stop").start() }
+        val talking = mic
+        mic = null
+        talking?.quit()
+        // The microphone's thread sends on the connection, so it ends first.
+        connection?.let { c -> Thread({ talking?.stop(); c.stop() }, "PcScreen-stop").start() }
         connection = null
         decoder = null
     }
@@ -1509,7 +1523,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
                 main.post { PcScreenParked.releaseStandIn() }
             }, "PcScreen-quit").start()
         }
-        val held = PcScreenParked.Stream(c, d, listener, activeAddress, relativeMouse, mouseFactor, placeOnEnter, streamW, streamH, shapedToWindow, end)
+        val held = PcScreenParked.Stream(c, d, listener, activeAddress, relativeMouse, mouseFactor, placeOnEnter, streamW, streamH, shapedToWindow, micOffer, end)
         if (!PcScreenParked.park(held)) return false
         runCatching { gamepad.releaseAll() }
         longPress.cancel()
@@ -1517,6 +1531,8 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         if (::rightClickRing.isInitialized) rightClickRing.clear()
         clip?.stop()
         clip = null
+        mic?.quit()
+        mic = null
         connection = null
         decoder = null
         streaming = false
@@ -1564,7 +1580,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         sessionStarted = true
         // Unreleased (the Aura puck): the session is open on the computer until this PC screen ends it ([PcScreenCloseWatch]).
         Thread({ store.noteOpenSession(activeAddress ?: store.address) }, "PcScreen-note").start()
-        main.post { startClipboard() }
+        main.post { startClipboard(); startMicrophone() }
         main.post {
             setup.visibility = View.GONE
             PcScreenCursor.setStreamCursorHidden(this, main, true, root, surface, rightClickRing)
@@ -1583,6 +1599,36 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         clip = PcScreenClipboard(this) {
             NvHTTP(tuple(address), store.httpsPort, store.uniqueId, cert, crypto)
         }.also { it.start(); it.phoneToPc() }
+    }
+
+    /** What this stream's computer says about the microphone ([PcScreenMicrophone.TAG_NAME]); null when nothing. */
+    @Volatile private var micOffer: String? = null
+    private var mic: PcScreenMicrophone? = null
+
+    /** The microphone to the computer while streaming, when on ([PcScreenMicrophone]). Main thread. */
+    private fun startMicrophone() {
+        // The stream may have ended before this was reached.
+        if (connection == null || !streaming || mic != null) return
+        val why = when (PcScreenMicrophone.decide(store.microphone, micOffer, PcScreenMicrophone.allowed(this))) {
+            PcScreenMicrophone.Choice.OFF -> return
+            PcScreenMicrophone.Choice.SEND -> {
+                mic = PcScreenMicrophone(applicationContext, TAG).also { it.start() }
+                return
+            }
+            PcScreenMicrophone.Choice.NO_PERMISSION -> R.string.pc_screen_microphone_denied
+            PcScreenMicrophone.Choice.NO_VIRTUAL_MIC -> R.string.pc_screen_microphone_no_device
+            PcScreenMicrophone.Choice.NOT_THIS_COMPUTER -> R.string.pc_screen_microphone_not_here
+        }
+        Log.i(TAG, "microphone: on in the settings but not sent (the computer says ${micOffer ?: "nothing"}, permission ${PcScreenMicrophone.allowed(this)})")
+        android.widget.Toast.makeText(this, why, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ASK_MICROPHONE) return
+        val allowed = PcScreenMicrophone.allowed(this)
+        Log.i(TAG, "microphone permission ${if (allowed) "granted" else "denied"}")
+        if (!allowed) android.widget.Toast.makeText(this, R.string.pc_screen_microphone_denied, android.widget.Toast.LENGTH_LONG).show()
     }
 
     /**
@@ -1642,6 +1688,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         const val HELPER_WAIT_MS = 15_000L
 
         const val BASE_TAG = "PcScreen"
+        const val ASK_MICROPHONE = 41
         const val VK_LWIN: Short = 0x5b
 
         /** Streams in a row with no picture before the phone stops trying ([noPictureEnds]). */
